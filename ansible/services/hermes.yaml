@@ -186,6 +186,11 @@
 #      googlehealth` and `docker restart hermes`. default's and each Kanban Profile's SOUL.md carry
 #      a user-approved line keeping them out of /vault/health: one container and the shared mount
 #      mean it's instruction, not enforcement.
+#  22. moto-trip-planning skill, default Profile (docs/services/hermes/README.md#trip-planning):
+#      SKILL.md plus references/, copied from its own repo into
+#      /opt/data/skills/productivity/moto-trip-planning/, then `/reload-skills` in Discord.
+#      shortcut: a hand copy doesn't follow edits in its repo, copy it again after each change;
+#      switch to `hermes skills install` from GitHub once that repo is pushed.
 #
 # A Deploy kills running Kanban workers; the fixed hostname below lets their cards requeue
 # (docs/services/hermes/kanban.md). Deploy from main only, after `hermes kanban list`.

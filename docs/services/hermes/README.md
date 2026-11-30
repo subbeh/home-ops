@@ -106,6 +106,10 @@ plan-day and wrap-up also read the vault's `now.md` and `watching.md` and bring 
 
 morning-brief, plan-day and wrap-up also start on their own each day, at 06:30, 06:45 and 21:00 ([cron jobs](profiles.md#cron-jobs)). Run one by typing `/plan-day`, `/start-task <task>`, `/wrap-up` or `/morning-brief` as a message, or through Discord's `/skill` command: Hermes registers one `/skill` command with autocomplete instead of one command per skill, so these don't show in the command picker on their own. The skills live only on the vps, in `/opt/data/skills/productivity/` (setup steps 11 to 13 and 19 in [`hermes.yaml`](../../../ansible/services/hermes.yaml)'s header). After editing one, run `/reload-skills` in Discord.
 
+## Trip planning
+
+The default Profile's **moto-trip-planning** skill plans a multi-day motorcycle trip: a check-in on the rider profile and the trip's brief, then route and camps, gear and packing, and safety checks, written to the vault's `notes/bike/<trip>/`. Its Kurviger steps need a browser logged in on the laptop, so in Hermes it skips them and says they're still to do. Its source lives in another repo; the copy on the vps is refreshed by hand (setup step 22 in [`hermes.yaml`](../../../ansible/services/hermes.yaml)'s header).
+
 ## Read next
 
 | Page | Answers |
