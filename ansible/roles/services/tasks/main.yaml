@@ -131,6 +131,9 @@
 # the containerd image store, `docker image prune -a` keeps an old image whose tag a container's
 # tag@digest reference still names (unifi's 10.6.109 after a digest bump). So this removes, by ID,
 # every image no container (running or stopped) was created from; a Deploy re-pulls what it needs.
+# Only images of a repository the Host's Services reference: other projects' locally built images
+# have no registry to re-pull from. shortcut: an image with no tag or digest is never removed, and
+# another project's pulled image of a repository a Service also uses is, upgrade if either bites.
 - name: List images and containers
   community.docker.docker_host_info:
     images: true
@@ -146,6 +149,18 @@
     # An image with several tags can't be removed by ID without it; no container uses these.
     force: true
   loop: >-
-    {{ _docker_inventory.images | default([]) | map(attribute='Id')
-       | difference(_docker_inventory.containers | default([]) | map(attribute='ImageID')) }}
+    {%- set out = [] -%}
+    {%- for i in _docker_inventory.images | default([]) if i.Id not in _used
+        and ((i.RepoTags | default([], true) + i.RepoDigests | default([], true))
+             | map('regex_replace', '@.*$', '') | map('regex_replace', ':[^:/]*$', '')
+             | intersect(_repos) | length > 0) -%}
+    {%- set _ = out.append(i.Id) -%}
+    {%- endfor -%}
+    {{ out }}
+  vars:
+    _used: "{{ _docker_inventory.containers | default([]) | map(attribute='ImageID') | list }}"
+    _repos: >-
+      {{ services | default([]) | select('in', services_configs) | map('extract', services_configs)
+         | map(attribute='containers', default=[]) | flatten | map(attribute='image')
+         | map('regex_replace', '@.*$', '') | map('regex_replace', ':[^:/]*$', '') | list }}
   when: services_need_docker
