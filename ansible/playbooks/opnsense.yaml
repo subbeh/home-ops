@@ -468,7 +468,8 @@
           notify: Apply HAProxy
 
         # On the servers address only, so nothing listens on WAN. clients and the tailnet reach
-        # it through their rules.
+        # it through their rules. Only :443 is bound, so every request here was https: Services
+        # build absolute URLs from X-Forwarded-Proto, and without it they hand out http:// ones.
         - name: Add the frontend
           oxlorg.opnsense.haproxy_frontend:
             name: ingress
@@ -479,6 +480,7 @@
               - "{{ _acme_certs.response.rows | selectattr('description', '==', '*.' ~ ingress_domain) | map(attribute='certRefId') | first | default('') }}"
             linked_actions: [ingress_routes]
             forward_for: true
+            custom_options: http-request set-header X-Forwarded-Proto https
           ignore_errors: "{{ ansible_check_mode }}"
           notify: Apply HAProxy
 
