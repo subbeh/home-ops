@@ -63,10 +63,11 @@ pve_lxcs:
     options:
       features: nesting=1
       mp0: /data/nvme/app_data/nas-media,mp={{ services_data_dir }}
-      # idmap: uid and gid 1000 in the container are 1000 on these shares too, not 101000, so the
-      # apps own what they write there, as they did over NFS, without a chown.
-      mp1: /data/nvme/downloads,mp=/data/downloads,idmap=u:1000:1000:1;g:1000:1000:1
-      mp2: /data/nvme/media/books/audiobooks,mp=/data/audiobooks,idmap=u:1000:1000:1;g:1000:1000:1
+      # passthrough: owners in the container are the owners on disk, not shifted by 100000, so the
+      # apps write there as uid 1000, as they did over NFS, without a chown. Mapping only 1000 isn't
+      # enough: the kernel refuses writes to a folder whose owner (root) has no mapping.
+      mp1: /data/nvme/downloads,mp=/data/downloads,idmap=passthrough
+      mp2: /data/nvme/media/books/audiobooks,mp=/data/audiobooks,idmap=passthrough
       # On the vpn Network, without an address: the vpn Docker network's containers have their own
       # (services/tasks/vpn-network.yaml). Without ip=manual nothing brings it up. The fixed MAC makes
       # it read back the same, and the MTU is the WireGuard tunnel's on OPNsense.
