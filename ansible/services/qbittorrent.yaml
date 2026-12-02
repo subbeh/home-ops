@@ -25,7 +25,7 @@ qbittorrent:
       src: qbittorrent/port-forward.py
 
   containers:
-    - image: ghcr.io/home-operations/qbittorrent:5.3.1
+    - image: ghcr.io/home-operations/qbittorrent:5.3.1@sha256:fcdbc4ac4a66d8c205ac67e4fe1b578158aaee0a50369c3d04918977f4f359c4
       # The owner of the downloads share, see idmap in pve-nas's pve_lxcs.
       user: "1000:1000"
       # The image's own entrypoint, with port-forward.py next to qBittorrent. In one container, so a
