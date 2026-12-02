@@ -22,7 +22,7 @@ metube:
       volumes:
         # pve-nas's /data/hdd1/media, through nas-svc's mp1. Downloads land as host uid 102000
         # (services_uid in the LXC); the folder is 0777.
-        - "/data/media/various/misc/new:/downloads"
+        - "/data/media/various/misc/manual:/downloads"
         - "{{ services_data_dir }}/metube/cache:/cache"
         - "{{ services_data_dir }}/metube/state:/state"
         - "{{ services_data_dir }}/metube/cookies:/cookies"
