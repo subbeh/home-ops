@@ -1,7 +1,7 @@
 ---
 # Configures the Proxmox VE Hosts after the manual install (docs/runbooks/pve-*.md): apt
 # sources, microcode, Cockpit, SSH, the restic SFTP chroot, the storage bridge, the API user and
-# the NFS exports. Then creates the Host's LXC (pve_lxc in host_vars) and installs Docker in it.
+# the NFS exports. Then creates the Host's LXCs (pve_lxcs in host_vars) and installs Docker in them.
 # From the laptop only: always `--check --diff` first, and never Auto-deployed. Needs the mise
 # env (BWS_ACCESS_TOKEN).
 - name: Configure Proxmox VE
@@ -29,11 +29,11 @@
   roles:
     - pve_setup
     - role: pve
-      when: pve_lxc is defined
+      when: pve_lxcs is defined
 
 # Docker from Docker's apt repo, plus the Python SDK the services role checks for.
 - name: Install Docker in the LXC Hosts
-  hosts: nas-svc:nuc-svc
+  hosts: nas-svc:nuc-svc:nas-media
   gather_facts: false
   tasks:
     # The Debian template may lack Python, which every other module needs.

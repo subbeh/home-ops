@@ -139,6 +139,10 @@ class OpnsenseFilters(unittest.TestCase):
         self.assertEqual([e["url"] for e in network.ingress_gatus_endpoints(routes, "svc.example", "100.1.1.1")],
                          ["https://web.svc.example", "https://api.svc.example/health"])
         self.assertEqual({e["group"] for e in network.ingress_gatus_endpoints(routes, "svc.example", "100.1.1.1")}, {"home"})
+        nets["vpn"] = {"addresses": {"web": "10.0.5.10"}}
+        configs["web"]["ingress"]["network"] = "vpn"
+        self.assertEqual([r["address"] for r in network.ingress_routes(hostvars, ["svc"], configs, nets)],
+                         ["10.0.5.10", "10.0.20.12"])
         configs["web"]["ingress"]["aliases"] = ["api"]  # an alias taking another Service's name
         with self.assertRaises(ValueError):
             network.ingress_routes(hostvars, ["svc", "bare"], configs, nets)
@@ -170,6 +174,13 @@ class OpnsenseFilters(unittest.TestCase):
         self.assertEqual((got["tailnet: any"]["interface"], got["tailnet: any"]["source_net"]), (["opt2"], "any"))
         self.assertEqual(got["lan: ssh"]["destination_net"], "pve_nuc")
         self.assertNotIn("tailnet: DNS", got)
+        self.assertEqual({(r["gateway"], r["tag"]) for r in got.values()}, {("", "")})
+
+    def test_firewall_rules_through_a_gateway(self):
+        interfaces = [{"network": "lan", "device": "igc0", "ip": "10.0.0.1"}]
+        rules = [{"network": "lan", "destination": "internet", "gateway": "VPN", "description": "lan: vpn"}]
+        got = network.firewall_rules(rules, interfaces, {"igc0": "lan"})
+        self.assertEqual([(r["description"], r["gateway"], r["tag"]) for r in got], [("lan: vpn", "VPN", "vpn_only")])
 
 
 if __name__ == "__main__":

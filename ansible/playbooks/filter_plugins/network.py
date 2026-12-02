@@ -189,9 +189,14 @@ def ingress_routes(hostvars, hosts, services_configs, networks):
     """A route per Service with an `ingress:` port assigned to one of hosts: the home ingress
     (HAProxy on OPNsense) forwards <service>.<ingress_domain>, and <alias>.<ingress_domain> for
     each of its `aliases`, to that port on the Host's servers address, and Gatus checks its
-    `check` path (default the root) on the first name. An assigned Service without a file is
-    skipped: a private one's is only in the main checkout."""
-    routes = [{"service": name, "address": networks["servers"]["addresses"][host],
+    `check` path (default the root) on the first name. `ingress.network` names the Network where
+    the Service has an address of its own, used instead of the Host's. An assigned Service without
+    a file is skipped: a private one's is only in the main checkout."""
+    def address(name, host):
+        network = services_configs[name]["ingress"].get("network")
+        return networks[network]["addresses"][name] if network else networks["servers"]["addresses"][host]
+
+    routes = [{"service": name, "address": address(name, host),
                "port": services_configs[name]["ingress"]["port"],
                "check": services_configs[name]["ingress"].get("check", ""),
                "names": [name] + services_configs[name]["ingress"].get("aliases", [])}
@@ -242,13 +247,17 @@ def firewall_aliases(networks, pools):
 
 def firewall_rules(rules, interfaces, ids):
     """`rules` from host_vars as oxlorg.opnsense.rule args, plus DNS to OPNsense's own address
-    from each routed Network. `interfaces` lists {network, device} and `ids` maps a device to its
-    interface identifier; a Network not assigned yet (a first --check run) is skipped. In a rule,
-    `source` defaults to the Network and `destination: internet` means anything outside `home`."""
+    from each routed Network. A rule with a `gateway` sends its traffic there: its Network gets no
+    DNS rule, since OPNsense's own lookups leave through WAN, and its traffic is tagged vpn_only,
+    which the playbook blocks on WAN. `replyto` names the gateway replies go back through.
+    `interfaces` lists {network, device} and `ids` maps a device to its interface identifier; a
+    Network not assigned yet (a first --check run) is skipped. In a rule, `source` defaults to
+    the Network and `destination: internet` means anything outside `home`."""
     net_ids = {i["network"]: ids[i["device"]] for i in interfaces if i["device"] in ids}
+    gateways = {r["network"] for r in rules if "gateway" in r}
     dns = [{"network": i["network"], "destination": f"{net_ids[i['network']]}ip", "port": "53",
             "protocol": "TCP/UDP", "description": f"{i['network']}: DNS"}
-           for i in interfaces if "ip" in i and i["network"] in net_ids]
+           for i in interfaces if "ip" in i and i["network"] in net_ids and i["network"] not in gateways]
     out = []
     for rule in dns + rules:
         if rule["network"] not in net_ids:
@@ -258,7 +267,9 @@ def firewall_rules(rules, interfaces, ids):
                     "source_net": _alias(rule.get("source", rule["network"])),
                     "destination_net": "home" if dest == "internet" else _alias(dest),
                     "destination_invert": dest == "internet",
-                    "destination_port": rule.get("port", ""), "protocol": rule.get("protocol", "any")})
+                    "destination_port": rule.get("port", ""), "protocol": rule.get("protocol", "any"),
+                    "gateway": rule.get("gateway", ""), "replyto": rule.get("replyto", ""),
+                    "tag": "vpn_only" if "gateway" in rule else ""})
     return out
 
 

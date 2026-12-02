@@ -236,6 +236,58 @@
       loop_control:
         label: "{{ item.network }}"
 
+    # The ProtonVPN tunnel for the vpn Network (proton in host_vars). OPNsense stores the public key
+    # next to the private one, so derive it.
+    - name: Derive the tunnel's public key
+      ansible.builtin.command:
+        cmd: wg pubkey
+        stdin: "{{ bws_secrets.PROTONVPN_PF_WIREGUARD_PRIVATE_KEY }}"
+      register: _proton_public_key
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Add the Proton server as a WireGuard peer
+      oxlorg.opnsense.wireguard_peer:
+        name: proton
+        public_key: "{{ proton.public_key }}"
+        server: "{{ proton.endpoint }}"
+        port: 51820
+        allowed_ips: [0.0.0.0/0]
+        # Keeps the NAT mappings upstream open, for connections that start at Proton's end.
+        keepalive: 25
+      notify: Apply WireGuard
+
+    # No routes: only the firewall rules send traffic into it. A --check run before the peer exists
+    # fails on the link, ignored.
+    - name: Add the tunnel
+      oxlorg.opnsense.wireguard_server:
+        name: proton
+        private_key: "{{ bws_secrets.PROTONVPN_PF_WIREGUARD_PRIVATE_KEY }}"
+        public_key: "{{ _proton_public_key.stdout }}"
+        allowed_ips: ["{{ proton.address }}/32"]
+        port: 51820
+        disable_routes: true
+        peers: [proton]
+      ignore_errors: "{{ ansible_check_mode }}"
+      no_log: true
+      notify: Apply WireGuard
+
+    - name: Turn on WireGuard
+      oxlorg.opnsense.wireguard_general:
+        enabled: true
+      notify: Apply WireGuard
+
+    # Now, since the assignment needs the device.
+    - name: Apply WireGuard before its interface is assigned
+      ansible.builtin.meta: flush_handlers
+
+    - name: Assign the tunnel
+      oxlorg.opnsense.interface_assignment:
+        device: "{{ proton.device }}"
+        description: PROTON
+        reload: true
+
     - name: Read the interface assignments
       oxlorg.opnsense.raw:
         url: interfaces/assignment/search_item
@@ -273,6 +325,25 @@
       when: "[_i.enable, _type4, _i.ipaddr, _type6] != ['1', 'staticv4', item.item.addr, '']"
       register: _set
       # The API answers 200 with result 'failed' on a validation error; check mode posts nothing.
+      changed_when: true
+      failed_when: (_set.response.result | default('saved')) != 'saved'
+      notify: Apply the interfaces
+
+    # Enabled without addresses: WireGuard sets the tunnel's own.
+    - name: Read the tunnel's interface
+      oxlorg.opnsense.raw:
+        url: "interfaces/assignment/get_item/{{ _ids[proton.device] }}"
+      register: _tunnel
+      when: proton.device in _ids
+
+    - name: Enable the tunnel's interface
+      oxlorg.opnsense.raw:
+        url: "interfaces/assignment/set_item/{{ _ids[proton.device] }}"
+        action: post
+        data:
+          interface: {enable: "1", type4: "", type6: ""}
+      when: _tunnel is not skipped and _tunnel.response.interface.enable != '1'
+      register: _set
       changed_when: true
       failed_when: (_set.response.result | default('saved')) != 'saved'
       notify: Apply the interfaces
@@ -388,6 +459,57 @@
         label: "{{ item.key }}"
       notify: Apply the aliases
 
+    # Monitoring stays off (the module's default), so a dead tunnel still counts as up and its rule
+    # keeps sending traffic there instead of out of WAN.
+    - name: Configure the way through ProtonVPN
+      when: proton.device in _ids
+      block:
+        - name: Add the tunnel's gateway
+          oxlorg.opnsense.gateway:
+            name: "{{ proton.gateway }}"
+            interface: "{{ _ids[proton.device] }}"
+            gateway: "{{ proton.gateway_address }}"
+            # Outside the tunnel's /32.
+            far_gw: true
+            description: ProtonVPN
+            match_fields: [name]
+          notify: Apply the gateways
+
+        - name: Translate the vpn Network to the tunnel's address
+          oxlorg.opnsense.nat_source:
+            description: "vpn: to ProtonVPN"
+            interface: "{{ _ids[proton.device] }}"
+            source_net: vpn
+            target: "{{ proton.address }}"
+            log: false
+            match_fields: [description]
+          notify: Apply the rules
+
+        # Without a port it keeps the one Proton forwarded, which qBittorrent listens on
+        # (services/data/qbittorrent/port-forward.py). Its pass rule is in host_vars.
+        - name: Forward what Proton lets in to qBittorrent
+          oxlorg.opnsense.nat_destination:
+            description: "proton: to qBittorrent"
+            interface: ["{{ _ids[proton.device] }}"]
+            protocol: TCP/UDP
+            target: qbittorrent
+            log: false
+            match_fields: [description]
+          notify: Apply the rules
+
+    # The vpn Network's kill switch: OPNsense drops a missing gateway from its rule, which then
+    # passes the traffic to WAN. Matched by tag, as NAT has already replaced the source there.
+    - name: Block the vpn Network on WAN
+      oxlorg.opnsense.rule:
+        description: "WAN: block what may only leave through ProtonVPN"
+        interface: [wan]
+        direction: out
+        action: block
+        tagged: vpn_only
+        log: false
+        match_fields: [description]
+      notify: Apply the rules
+
     # tailscale0 was assigned by hand (docs/runbooks/opnsense.md), so it isn't in _interfaces.
     - name: Add the pass rules
       oxlorg.opnsense.rule:
@@ -398,9 +520,16 @@
         destination_invert: "{{ item.destination_invert }}"
         destination_port: "{{ item.destination_port }}"
         protocol: "{{ item.protocol }}"
+        gateway: "{{ item.gateway }}"
+        replyto: "{{ item.replyto }}"
+        tag: "{{ item.tag }}"
         log: false
         match_fields: [description]
-      loop: "{{ (rules + iot_allowances) | firewall_rules(_interfaces + [{'network': 'tailnet', 'device': 'tailscale0'}], _ids) }}"
+      loop: "{{ (rules + iot_allowances) | firewall_rules(_interfaces + _extra_interfaces, _ids) }}"
+      vars:
+        _extra_interfaces:
+          - {network: tailnet, device: tailscale0}
+          - {network: proton, device: "{{ proton.device }}"}
       loop_control:
         label: "{{ item.description }}"
       notify: Apply the rules
@@ -525,6 +654,10 @@
 
   # In this order: the interfaces get their addresses, and dnsmasq stops, before Kea starts.
   handlers:
+    - name: Apply WireGuard
+      oxlorg.opnsense.reload:
+        target: wireguard
+
     - name: Apply the interfaces
       oxlorg.opnsense.reload:
         target: interface_assignment
@@ -540,6 +673,10 @@
     - name: Apply Unbound
       oxlorg.opnsense.reload:
         target: unbound
+
+    - name: Apply the gateways
+      oxlorg.opnsense.reload:
+        target: gateway
 
     # No rollback: OPNsense dropped the filter savepoint API. If an apply cuts the tailnet, LAN's
     # anti-lockout rule still lets a laptop on opnsense:1 into the UI.

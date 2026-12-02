@@ -119,7 +119,7 @@ Keep `root` for the console. Every other way in uses a named user.
 
    Then add a second rule the same way, with Source `SERVERS net` and Description `servers to the tailnet, for backup heartbeats`.
 
-   The rest of Translation keeps its defaults. The interface address rewrites the source of mgmt and servers traffic to OPNsense's own tailnet address, and maps the replies back. Automatic NAT only covers interfaces with a gateway, which leaves tailscale out. UniFi gear adopts through the VPS, and nas-svc and nuc-svc push their backup heartbeats to Gatus on it; the VPS only sees OPNsense's tailnet address, which the tailnet policy lets in as a member device.
+   The rest of Translation keeps its defaults. The interface address rewrites the source of mgmt and servers traffic to OPNsense's own tailnet address, and maps the replies back. Automatic NAT only covers interfaces with a gateway, which leaves tailscale out. UniFi gear adopts through the VPS, and nas-svc, nas-media and nuc-svc push their backup heartbeats to Gatus on it; the VPS only sees OPNsense's tailnet address, which the tailnet policy lets in as a member device.
 7. Firewall → Rules → TAILSCALE → Add, then Save and Apply changes:
 
    | Field                  | Value                   |
@@ -185,6 +185,23 @@ HAProxy (os-haproxy) serves every home Service at `https://<service>.svc.sbbh.cl
 - **`--check`**: before os-haproxy is installed, the check skips HAProxy. Before its objects exist, the steps that link to them fail and are ignored.
 
 Moving the UI off `443` on a box that predates this: add `8443` to the `backdoor_ports` alias and Apply, set step 5.8's TCP port, then run the playbook, which drops `443` from the alias.
+
+## ProtonVPN
+
+The vpn Network's internet goes out through a WireGuard tunnel to one ProtonVPN server (`proton` in `host_vars/opnsense.yaml`, which also says how to get the key and switch servers). Containers join vpn with an address of their own (`ansible/services/tasks/vpn-network.yaml`); qbittorrent is the first.
+
+The playbook adds the tunnel, its interface and gateway, and these:
+
+- **Way out**: vpn's one pass rule sends everything bound for the internet to the tunnel's gateway, and a source NAT rule gives it the tunnel's address. vpn gets no DNS from OPNsense, whose own lookups leave through the WAN: its containers ask Proton's, through the tunnel.
+- **Kill switch**: that rule tags its traffic `vpn_only`, and a block rule on the WAN drops whatever has the tag. Without it, OPNsense would send vpn out of the WAN whenever the gateway is missing.
+- **Way in**: Proton forwards one port, which qbittorrent's container leases over NAT-PMP and renews every 45 seconds. A destination NAT rule hands everything that arrives through the tunnel to qbittorrent, and its pass rule sends the replies back into the tunnel.
+
+By hand, before the first run:
+
+1. Add the Proton key to Secrets Manager as `PROTONVPN_PF_WIREGUARD_PRIVATE_KEY`. The laptop needs `wg` (wireguard-tools), which derives the public key.
+2. In the UniFi Network Application, add a VLAN-only network `vpn` with the VLAN ID from `network.yaml`, and tag it on the unifi-switch Ports that list it in `devices.yaml`.
+
+To test the kill switch, turn the `proton` instance off under VPN → WireGuard, and check that a container on vpn can't reach the internet. Turn it back on after.
 
 ## iperf3
 

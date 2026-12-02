@@ -6,6 +6,7 @@ Every Service defined in [`ansible/services/`](../../ansible/services/). Version
 | Service | Description | Host(s) | URL | Notes |
 |---|---|---|---|---|
 | [atuin](../../ansible/services/atuin.yaml) | Sync server for Atuin shell history, plus an Atuin AI server backed by OpenAI | vps | [atuin.vps.sbbh.cloud](https://atuin.vps.sbbh.cloud)<br>[atuin-ai.vps.sbbh.cloud](https://atuin-ai.vps.sbbh.cloud) |  |
+| [audiobookshelf](../../ansible/services/audiobookshelf.yaml) | Audiobook server and player | nas-media | [audiobookshelf.svc.sbbh.cloud](https://audiobookshelf.svc.sbbh.cloud) |  |
 | [aven](../../ansible/services/aven.yaml) | Sync server for the Aven task manager, plus the MCP server hermes uses | vps | [aven.vps.sbbh.cloud](https://aven.vps.sbbh.cloud) |  |
 | [backrest](../../ansible/services/backrest.yaml) | Web UI to browse and restore the restic backups | vps | [backups.vps.sbbh.cloud](https://backups.vps.sbbh.cloud) |  |
 | [copyparty](../../ansible/services/copyparty.yaml) | Web file manager for nas-svc's Service data and the media share | nas-svc | [copyparty.svc.sbbh.cloud](https://copyparty.svc.sbbh.cloud) |  |
@@ -18,7 +19,9 @@ Every Service defined in [`ansible/services/`](../../ansible/services/). Version
 | [karakeep](../../ansible/services/karakeep.yaml) | Bookmark manager with full-text search and page archiving |  |  |  |
 | [metube](../../ansible/services/metube.yaml) | yt-dlp web UI that downloads into the media share | nas-svc | [metube.svc.sbbh.cloud](https://metube.svc.sbbh.cloud) |  |
 | [opengym](../../ansible/services/opengym.yaml) | Workout tracker | vps | [gym.vps.sbbh.cloud](https://gym.vps.sbbh.cloud) |  |
-| [restic](../../ansible/services/restic.yaml) | Hourly encrypted backups of /opt/data and the workspace to a Hetzner Storage Box | nas-svc, nuc-svc, vps |  |  |
+| [qbittorrent](../../ansible/services/qbittorrent.yaml) | BitTorrent client that downloads through ProtonVPN | nas-media | [qbittorrent.svc.sbbh.cloud](https://qbittorrent.svc.sbbh.cloud) |  |
+| [restic](../../ansible/services/restic.yaml) | Hourly encrypted backups of /opt/data and the workspace to a Hetzner Storage Box | nas-media, nas-svc, nuc-svc, vps |  |  |
+| [sabnzbd](../../ansible/services/sabnzbd.yaml) | Usenet downloader | nas-media | [sabnzbd.svc.sbbh.cloud](https://sabnzbd.svc.sbbh.cloud) |  |
 | [searxng](../../ansible/services/searxng.yaml) | SearXNG metasearch, the web search backend for Hermes | vps |  |  |
 | [semaphore](../../ansible/services/semaphore.yaml) | Ansible UI that runs Auto-deploys | vps | [semaphore.vps.sbbh.cloud](https://semaphore.vps.sbbh.cloud) |  |
 | [syncthing](../../ansible/services/syncthing.yaml) | File sync between devices | vps | [syncthing.vps.sbbh.cloud](https://syncthing.vps.sbbh.cloud) |  |

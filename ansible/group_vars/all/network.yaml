@@ -3,7 +3,7 @@
 # OPNsense cut-over. Plain data, no Jinja: Terraform reads it with yamldecode. Devices are in
 # devices.yaml; `just docs` validates both and writes docs/network.md and docs/diagrams/.
 #
-# - addresses: keyed by Host or Device name. A string, or {addr, mac, monitor: false}. A mac
+# - addresses: keyed by Host or Device name, or on vpn by Service name. A string, or {addr, mac, monitor: false}. A mac
 #   makes it a DHCP reservation on OPNsense; without one it's static on the Device and sits
 #   outside the dhcp range. To record a MAC without a reservation, put it on the Port in
 #   devices.yaml.
@@ -50,6 +50,7 @@ networks:
       k8s-opti-02: 10.11.20.23
       nas-svc: 10.11.20.30
       nuc-svc: 10.11.20.31
+      nas-media: 10.11.20.32
 
   clients:
     description: Personal devices, and SSID ST
@@ -68,6 +69,15 @@ networks:
     dhcp: {from: 100, to: 199}
     addresses:
       opnsense: 10.11.40.1
+
+  vpn:
+    description: "Containers whose internet goes out through ProtonVPN on OPNsense, and nowhere else"
+    cidr: 10.11.50.0/24
+    vlan: 50
+    gateway: opnsense
+    addresses:
+      opnsense: 10.11.50.1
+      qbittorrent: 10.11.50.10
 
   backdoor:
     description: "opnsense:3 only, for a laptop when the trunk is broken: OPNsense UI and SSH only"

@@ -24,4 +24,4 @@ The only way in until Proxmox is up is the console: kvm-switch input 2 (pve-nuc 
 
 ## Hand-over
 
-The runbook ends here. Join the cluster by hand first ([pve-cluster.md](pve-cluster.md)): joining needs pve-nuc empty. Then `ansible/playbooks/pve.yaml` takes over: packages, SSH settings, the API user and nuc-svc, the Docker LXC (`pve_lxc` in `ansible/host_vars/pve-nuc.yaml`). pve-nuc has no storage address, data pools or NFS exports, so the playbook skips the storage bridge, Cockpit and the exports. Don't set any of it by hand.
+The runbook ends here. Join the cluster by hand first ([pve-cluster.md](pve-cluster.md)): joining needs pve-nuc empty. Then `ansible/playbooks/pve.yaml` takes over: packages, SSH settings, the API user and nuc-svc, the Docker LXC (`pve_lxcs` in `ansible/host_vars/pve-nuc.yaml`). pve-nuc has no storage address, data pools or NFS exports, so the playbook skips the storage bridge, Cockpit and the exports. Don't set any of it by hand.

@@ -19,7 +19,7 @@ devices:
     specs: {cpu: N5105 4c/4t, memory: 16 GB, disks: [256 GB NVMe]}
     ports:
       "0": {kind: ethernet, speed: 2.5G, native: main, mac: "60:be:b4:09:39:ac"}
-      "1": {kind: ethernet, speed: 2.5G, native: mgmt, tagged: [servers, clients, iot], mac: "60:be:b4:09:39:ad"}
+      "1": {kind: ethernet, speed: 2.5G, native: mgmt, tagged: [servers, clients, iot, vpn], mac: "60:be:b4:09:39:ad"}
       "2": {kind: ethernet, speed: 2.5G, mac: "60:be:b4:09:39:ae"}  # spare: storage stays unrouted, see ADR 0004
       "3": {kind: ethernet, speed: 2.5G, native: backdoor, mac: "60:be:b4:09:39:af"}  # plug a laptop in when the trunk is down
       hdmi: {kind: hdmi}
@@ -137,7 +137,7 @@ devices:
     model: Ubiquiti USW Lite 16 PoE
     rack: 7
     ports:
-      "1": {kind: ethernet, speed: 1G, native: mgmt, tagged: [servers, clients, iot]}
+      "1": {kind: ethernet, speed: 1G, native: mgmt, tagged: [servers, clients, iot, vpn]}
       "2": {kind: ethernet, speed: 1G, native: mgmt, tagged: [clients, iot]}  # the ap, powered by PoE
       "3": {kind: ethernet, speed: 1G, native: mgmt, tagged: [clients, iot]}
       "4": {kind: ethernet, speed: 1G, native: iot}
@@ -149,7 +149,7 @@ devices:
       "10": {kind: ethernet, speed: 1G, native: iot}
       "11": {kind: ethernet, speed: 1G, native: servers}
       "12": {kind: ethernet, speed: 1G, native: iot}
-      "13": {kind: ethernet, speed: 1G, native: servers}
+      "13": {kind: ethernet, speed: 1G, native: servers, tagged: [vpn]}
       "14": {kind: ethernet, speed: 1G, native: iot}
       "15": {kind: ethernet, speed: 1G, native: iot}
       "16": {kind: ethernet, speed: 1G, native: iot}

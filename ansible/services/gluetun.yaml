@@ -8,7 +8,7 @@
 # there doesn't matter. Save the key as the field wg-sg-private-key on the protonvpn.com vault
 # item; the dotfiles repo's .bws.yaml syncs it to Secrets Manager as PROTONVPN_WIREGUARD_PRIVATE_KEY.
 #
-# Host setup: the Host needs /dev/net/tun. nas-svc's LXC gets it as dev1 in pve-nas's pve_lxc
+# Host setup: the Host needs /dev/net/tun. nas-svc's LXC gets it as dev1 in pve-nas's pve_lxcs
 # options, which only applies once the LXC restarts. Kernel WireGuard is used when the module is
 # loaded on the Proxmox node, else gluetun falls back to its userspace one.
 #

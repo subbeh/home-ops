@@ -18,6 +18,23 @@ port_devices:
   "2": igc2
   "3": igc3
 
+# The ProtonVPN tunnel that the vpn Network's internet goes through. Proton setup, once: in Proton's
+# dashboard, Downloads > WireGuard configuration, create a config for a router with NAT-PMP (Port
+# Forwarding) on. Its PrivateKey is PROTONVPN_PF_WIREGUARD_PRIVATE_KEY in Secrets Manager, and works
+# for every Proton server. NAT-PMP needs a P2P server, and free ones are slow.
+# shortcut: one fixed server, so the tunnel stays down while that server is, move to a gateway
+# group over two tunnels if it happens often. To switch, take another P2P server's endpoint and
+# public key from a new config's [Peer].
+proton:
+  device: wg0
+  gateway: PROTON
+  # The same on every Proton server.
+  address: 10.2.0.2
+  gateway_address: 10.2.0.1
+  # node-sg-30.protonvpn.net (SG#120), Singapore
+  endpoint: 149.50.211.165
+  public_key: nwlXvRGPmqXIlMFt5MAO6KoVHmgTk2AZbPMXXkDaxQM=
+
 # Port aliases. backdoor_ports was made by hand in the runbook and is adopted by name.
 port_aliases:
   backdoor_ports: ["22", "8443"]  # SSH and the UI
@@ -29,7 +46,8 @@ port_aliases:
 # modules are unstable). Every routed Network also gets DNS to OPNsense's own address, and DHCP
 # has OPNsense's automatic rules. Fields: network (the interface it's on), source (default the
 # Network), destination (default any; internet means outside every Network and Pool), port,
-# protocol (default any).
+# protocol (default any), gateway (send it there; the Network then gets no DNS rule, and this traffic
+# is blocked on WAN), replyto (the gateway replies go back through).
 rules:
   - {network: clients, description: "clients: every Network and the internet"}
   # Source any: the tailnet policy decides which nodes get this far. Any also covers the exit node.
@@ -49,6 +67,10 @@ rules:
   - {network: servers, destination: (self), port: "5201", protocol: TCP/UDP, description: "servers: iperf3 on OPNsense"}
   - {network: servers, destination: vps, port: "5201", protocol: TCP/UDP, description: "servers: iperf3 on the vps"}
   - {network: iot, destination: internet, description: "iot: the internet"}
+  - {network: vpn, destination: internet, gateway: PROTON, description: "vpn: the internet through ProtonVPN"}
+  # Proton only forwards the one port its NAT-PMP lease holds. Without replyto, replies to it would
+  # follow the default route out of WAN.
+  - {network: proton, source: any, destination: qbittorrent, protocol: TCP/UDP, replyto: PROTON, description: "proton: the port forwarded to qBittorrent"}
   - {network: backdoor, destination: (self), port: backdoor_ports, protocol: TCP, description: "backdoor: UI and SSH",}
 
 # Extra pass rules from iot, in the same shape as rules, with network: iot.

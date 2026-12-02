@@ -1,0 +1,48 @@
+---
+# Its internet goes out through ProtonVPN: the container sits on the vpn Network only, where
+# OPNsense sends everything into the tunnel and blocks the rest (proton in host_vars/opnsense.yaml
+# and docs/runbooks/opnsense.md#protonvpn). OPNsense must be set up before its first Deploy.
+#
+# Restored from the old cluster's backup into its data dir before the first Deploy. It needs
+# "Bypass authentication for clients on localhost" on, for port-forward.py.
+# See https://github.com/home-operations/containers/tree/main/apps/qbittorrent
+qbittorrent:
+  description: BitTorrent client that downloads through ProtonVPN
+
+  # HAProxy on OPNsense forwards qbittorrent.<ingress_domain> to the container's own address.
+  ingress:
+    port: 8080
+    network: vpn
+
+  tasks:
+    pre: [vpn-network.yaml]
+
+  files:
+    - dest: "{{ services_data_dir }}/qbittorrent/config"
+      owner: "1000"
+      group: "1000"
+    - dest: "{{ services_data_dir }}/qbittorrent/port-forward.py"
+      src: qbittorrent/port-forward.py
+
+  containers:
+    - image: ghcr.io/home-operations/qbittorrent:5.3.1
+      # The owner of the downloads share, see idmap in pve-nas's pve_lxcs.
+      user: "1000:1000"
+      # The image's own entrypoint, with port-forward.py next to qBittorrent. In one container, so a
+      # restart can't part them.
+      entrypoint: [/usr/bin/catatonit, --, /bin/bash, -c, "python3 /port-forward.py & exec /entrypoint.sh"]
+      # Only vpn: on the default network too, its traffic could leave through the Host.
+      network_mode: vpn
+      networks:
+        - name: vpn
+          ipv4_address: "{{ networks.vpn.addresses.qbittorrent }}"
+      # Proton's, through the tunnel.
+      dns_servers: [10.2.0.1]
+      volumes:
+        - "{{ services_data_dir }}/qbittorrent/config:/config"
+        - "{{ services_data_dir }}/qbittorrent/port-forward.py:/port-forward.py:ro"
+        # pve-nas's /data/nvme/downloads, at the path the torrents' save paths use.
+        - "/data/downloads:/media/downloads"
+      env:
+        UMASK: "022"
+        QBT_WEBUI_PORT: "8080"

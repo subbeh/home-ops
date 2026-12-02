@@ -6,7 +6,7 @@ The steps done by hand to join pve-nas and pve-nuc into the Proxmox cluster `hom
 
 Once both run Proxmox ([pve-nas.md](pve-nas.md), [pve-nuc.md](pve-nuc.md)), pve-nas and pve-nuc form one cluster, once, by hand: the pve playbook doesn't create, join or check it. corosync runs over servers, since pve-nuc has no storage Port. pve-nas gets 2 votes and pve-nuc 1, so pve-nas stays quorate on its own and a pve-nuc outage costs nothing.
 
-pve-nuc must hold no guests, since joining replaces its `/etc/pve` with the cluster's: join before the pve playbook creates nuc-svc on it. Its Proxmox users go too, but pve-nas has the same API user. vmids are cluster-wide, so each `pve_lxc` takes its own (`<vlan><host number>` keeps them apart).
+pve-nuc must hold no guests, since joining replaces its `/etc/pve` with the cluster's: join before the pve playbook creates nuc-svc on it. Its Proxmox users go too, but pve-nas has the same API user. vmids are cluster-wide, so each entry in `pve_lxcs` takes its own (`<vlan><host number>` keeps them apart).
 
 On pve-nas:
 

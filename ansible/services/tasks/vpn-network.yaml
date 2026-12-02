@@ -1,0 +1,14 @@
+---
+# Docker network on the vpn Network (network.yaml), whose internet goes out through ProtonVPN on
+# OPNsense. A container joins it with its own address, as qbittorrent.yaml does. The Host needs an
+# interface on it: see net1 in pve-nas's pve_lxcs. ipvlan, not macvlan: the MAC stays the
+# interface's, so OPNsense's ARP entry survives a recreated container.
+- name: "{{ service.name }} | Create the vpn Docker network"
+  community.docker.docker_network:
+    name: vpn
+    driver: ipvlan
+    driver_options:
+      parent: eth1
+    ipam_config:
+      - subnet: "{{ networks.vpn.cidr }}"
+        gateway: "{{ networks.vpn.addresses[networks.vpn.gateway] }}"

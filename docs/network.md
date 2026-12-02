@@ -16,6 +16,7 @@ From [`ansible/group_vars/all/network.yaml`](../ansible/group_vars/all/network.y
 | servers | 10.11.20.0/24 | 20 | opnsense | .100-.199 | Every Host, including the Proxmox UI and the Talos API |
 | clients | 10.11.30.0/24 | 30 | opnsense | .100-.199 | Personal devices, and SSID ST |
 | iot | 10.11.40.0/24 | 40 | opnsense | .100-.199 | Media and smart devices, and SSID ST-IoT: internet plus specific allowances |
+| vpn | 10.11.50.0/24 | 50 | opnsense |  | Containers whose internet goes out through ProtonVPN on OPNsense, and nowhere else |
 | backdoor | 10.11.254.0/24 |  | opnsense | .100-.199 | opnsense:3 only, for a laptop when the trunk is broken: OPNsense UI and SSH only |
 | storage | 10.99.0.0/24 |  |  |  | NAS to Kubernetes at 2.5G on switch-2g5, unrouted |
 | tailnet | 100.64.0.0/10 |  |  |  | The VPS and the other tailnet peers |
@@ -53,6 +54,7 @@ A MAC makes the address a DHCP reservation on OPNsense; the rest are static on t
 | k8s-opti-02 | 10.11.20.23 | k8s-opti-02.servers.home.sbbh.cloud, k8s-opti-02.home.sbbh.cloud |  |
 | nas-svc | 10.11.20.30 | nas-svc.servers.home.sbbh.cloud, nas-svc.home.sbbh.cloud |  |
 | nuc-svc | 10.11.20.31 | nuc-svc.servers.home.sbbh.cloud, nuc-svc.home.sbbh.cloud |  |
+| nas-media | 10.11.20.32 | nas-media.servers.home.sbbh.cloud, nas-media.home.sbbh.cloud |  |
 
 ### clients
 
@@ -65,6 +67,13 @@ A MAC makes the address a DHCP reservation on OPNsense; the rest are static on t
 | Name | Address | DNS | MAC |
 |---|---|---|---|
 | opnsense | 10.11.40.1 | opnsense.iot.home.sbbh.cloud |  |
+
+### vpn
+
+| Name | Address | DNS | MAC |
+|---|---|---|---|
+| opnsense | 10.11.50.1 | opnsense.vpn.home.sbbh.cloud |  |
+| qbittorrent | 10.11.50.10 | qbittorrent.vpn.home.sbbh.cloud, qbittorrent.home.sbbh.cloud |  |
 
 ### backdoor
 
@@ -119,7 +128,7 @@ The peer is the Port at the far end, traced through the patch panels. UniFi Port
 | Port | Speed | Native | Tagged | Peer |
 |---|---|---|---|---|
 | 0 | 2.5G | main |  | switch-3p:2 |
-| 1 | 2.5G | mgmt | servers, clients, iot | unifi-switch:1 via patch-panel:3 |
+| 1 | 2.5G | mgmt | servers, clients, iot, vpn | unifi-switch:1 via patch-panel:3 |
 | 2 | 2.5G |  |  |  |
 | 3 | 2.5G | backdoor |  |  |
 | hdmi |  |  |  | kvm-switch:1-hdmi |
@@ -147,7 +156,7 @@ The peer is the Port at the far end, traced through the patch panels. UniFi Port
 
 | Port | Speed | Native | Tagged | Peer |
 |---|---|---|---|---|
-| 1 | 1G | mgmt | servers, clients, iot | opnsense:1 via patch-panel:3 |
+| 1 | 1G | mgmt | servers, clients, iot, vpn | opnsense:1 via patch-panel:3 |
 | 2 | 1G | mgmt | clients, iot | ap:eth via patch-panel:2 |
 | 3 | 1G | mgmt | clients, iot | flex-mini-1:1 via patch-panel:4 |
 | 4 | 1G | iot |  |  |
@@ -159,7 +168,7 @@ The peer is the Port at the far end, traced through the patch panels. UniFi Port
 | 10 | 1G | iot |  |  |
 | 11 | 1G | servers |  | pve-nuc:eth via patch-panel:8 |
 | 12 | 1G | iot |  |  |
-| 13 | 1G | servers |  | pve-nas:0 via patch-panel:9 |
+| 13 | 1G | servers | vpn | pve-nas:0 via patch-panel:9 |
 | 14 | 1G | iot |  |  |
 | 15 | 1G | iot |  |  |
 | 16 | 1G | iot |  |  |

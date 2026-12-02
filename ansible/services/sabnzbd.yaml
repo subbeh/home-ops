@@ -1,0 +1,34 @@
+---
+# Restored from the old cluster's backup into its data dir before the first Deploy; its logins and
+# API keys are in there. See https://github.com/home-operations/containers/tree/main/apps/sabnzbd
+sabnzbd:
+  description: Usenet downloader
+
+  # HAProxy on OPNsense forwards sabnzbd.<ingress_domain> to this published port. Gatus checks the
+  # version call, which needs no login.
+  ingress:
+    port: 8080
+    check: /api?mode=version
+
+  files:
+    - dest: "{{ services_data_dir }}/sabnzbd/config"
+      owner: "1000"
+      group: "1000"
+
+  containers:
+    - image: ghcr.io/home-operations/sabnzbd:5.1.3
+      # The owner of the downloads share, see idmap in pve-nas's pve_lxcs.
+      user: "1000:1000"
+      ports:
+        - "8080:8080"
+      volumes:
+        - "{{ services_data_dir }}/sabnzbd/config:/config"
+        # pve-nas's /data/nvme/downloads, at the paths its settings use. Incomplete downloads stay on
+        # the share, not in the data dir, which restic backs up.
+        - "/data/downloads:/media/downloads"
+        - "/data/downloads/nzb/incomplete:/incomplete"
+      env:
+        # It refuses other Host headers, and clients outside the local ranges (the tailnet isn't
+        # private address space). The entrypoint writes both to its settings on every start.
+        SABNZBD__HOST_WHITELIST_ENTRIES: "sabnzbd.{{ ingress_domain }}"
+        SABNZBD__LOCAL_RANGES_ENTRIES: "{{ (tailnet_routes.opnsense.routes + [networks.tailnet.cidr]) | join(', ') }}"
