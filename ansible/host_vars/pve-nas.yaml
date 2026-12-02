@@ -68,6 +68,6 @@ pve_lxcs:
       mp1: /data/nvme/downloads,mp=/data/downloads,idmap=u:1000:1000:1;g:1000:1000:1
       mp2: /data/nvme/media/books/audiobooks,mp=/data/audiobooks,idmap=u:1000:1000:1;g:1000:1000:1
       # On the vpn Network, without an address: the vpn Docker network's containers have their own
-      # (services/tasks/vpn-network.yaml). The fixed MAC makes it read back the same, and the MTU is
-      # the WireGuard tunnel's on OPNsense.
-      net1: name=eth1,bridge=vmbr0,hwaddr=BC:24:11:00:20:32,mtu=1420,tag={{ networks.vpn.vlan }},type=veth
+      # (services/tasks/vpn-network.yaml). Without ip=manual nothing brings it up. The fixed MAC makes
+      # it read back the same, and the MTU is the WireGuard tunnel's on OPNsense.
+      net1: name=eth1,bridge=vmbr0,hwaddr=BC:24:11:00:20:32,ip=manual,mtu=1420,tag={{ networks.vpn.vlan }},type=veth
