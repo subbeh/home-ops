@@ -15,7 +15,7 @@ opengym:
 
   containers:
     - name: opengym-api
-      image: ghcr.io/duartesantos8/opengym-api:1.4.5@sha256:397c83e9ac33a413bc8f21e66b2e55038100fc7f9da900d80be28b30fbb12ea8
+      image: ghcr.io/duartesantos8/opengym-api:1.4.6@sha256:1913df42d97a3187a02281359b4b8b4835c844ea0f6665cb17cca07e74ec7f00
       volumes:
         - "{{ services_data_dir }}/opengym/data:/data"
       env:
