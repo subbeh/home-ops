@@ -15,7 +15,7 @@ audiobookshelf:
       group: "1000"
 
   containers:
-    - image: ghcr.io/advplyr/audiobookshelf:2.38.0
+    - image: ghcr.io/advplyr/audiobookshelf:2.38.0@sha256:60064c23f32fd9099fd39e82c5132c51701d1221135bbca04cd099b589e1edc3
       # The owner of what the old cluster wrote, see idmap in pve-nas's pve_lxcs.
       user: "1000:1000"
       ports:
