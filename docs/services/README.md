@@ -27,7 +27,7 @@ Every Service defined in [`ansible/services/`](../../ansible/services/). Version
 | [sabnzbd](../../ansible/services/sabnzbd.yaml) | Usenet downloader | nas-media | [sabnzbd.svc.sbbh.cloud](https://sabnzbd.svc.sbbh.cloud) |  |
 | [searxng](../../ansible/services/searxng.yaml) | SearXNG metasearch, the web search backend for Hermes | vps |  |  |
 | [semaphore](../../ansible/services/semaphore.yaml) | Ansible UI that runs Auto-deploys | vps | [semaphore.vps.sbbh.cloud](https://semaphore.vps.sbbh.cloud) |  |
-| [shelfmark](../../ansible/services/shelfmark.yaml) | Book search and downloader that feeds calibre-web-automated | nas-media | [shelfmark.svc.sbbh.cloud](https://shelfmark.svc.sbbh.cloud) |  |
+| [shelfmark](../../ansible/services/shelfmark.yaml) | Book and audiobook search and downloader that feeds calibre-web-automated and audiobookshelf | nas-media | [shelfmark.svc.sbbh.cloud](https://shelfmark.svc.sbbh.cloud) |  |
 | [syncthing](../../ansible/services/syncthing.yaml) | File sync between devices | vps | [syncthing.vps.sbbh.cloud](https://syncthing.vps.sbbh.cloud) |  |
 | [traefik](../../ansible/services/traefik.yaml) | Reverse proxy with a wildcard TLS cert for tailnet-only Services | vps | [traefik.vps.sbbh.cloud](https://traefik.vps.sbbh.cloud) |  |
 | [unifi](../../ansible/services/unifi.yaml) | UniFi Network Application that adopts and manages the home UniFi gear | vps | [unifi.vps.sbbh.cloud](https://unifi.vps.sbbh.cloud) |  |
