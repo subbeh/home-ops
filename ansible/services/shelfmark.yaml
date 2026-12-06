@@ -38,6 +38,9 @@ shelfmark:
         - "{{ services_data_dir }}/shelfmark/config:/config"
         # At qbittorrent's path, so the paths it reports exist here. The ingest folder is inside it.
         - "/data/downloads:/media/downloads"
+        # calibre-web-automated's library, at the path its default metadata.db setting uses, so
+        # search results show the books already in it.
+        - "/data/ebooks:/calibre-library:ro"
       env:
         # The owner of the downloads share, see idmap in pve-nas's pve_lxcs.
         PUID: "1000"
