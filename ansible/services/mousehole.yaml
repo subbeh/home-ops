@@ -1,0 +1,47 @@
+---
+# Keeps MyAnonaMouse's dynamic seedbox IP at qbittorrent's ProtonVPN exit IP, which changes on
+# reconnects; MAM accepts announces only from that IP. It sits on the vpn Network beside
+# qbittorrent, so its MAM calls leave through the same tunnel.
+#
+# After the first Deploy, log in with MOUSEHOLE_AUTH_PASSWORD and paste the mam_id cookie into the
+# web UI once (https://github.com/t-mart/mousehole/blob/main/docs/getting-your-cookie.md, the
+# dynamic seedbox option on). It keeps the cookie in its state dir and rotates it itself.
+# See https://github.com/t-mart/mousehole#environment-variables
+mousehole:
+  description: Updates MyAnonaMouse with qbittorrent's ProtonVPN exit IP
+
+  no_log: true
+
+  # HAProxy on OPNsense forwards mousehole.<ingress_domain> to the container's own address. Gatus
+  # checks /health, which needs no login.
+  ingress:
+    port: 5010
+    network: vpn
+    check: /health
+
+  tasks:
+    pre: [vpn-network.yaml]
+
+  files:
+    # The image sets no USER, so it runs as root.
+    - dest: "{{ services_data_dir }}/mousehole/state"
+      owner: "0"
+      group: "0"
+
+  containers:
+    - image: tmmrtn/mousehole:0.6.0
+      # Only vpn, as qbittorrent: on the default network too, its traffic could leave through the Host.
+      network_mode: vpn
+      networks:
+        - name: vpn
+          ipv4_address: "{{ networks.vpn.addresses.mousehole }}"
+      # Proton's, through the tunnel.
+      dns_servers: [10.2.0.1]
+      volumes:
+        - "{{ services_data_dir }}/mousehole/state:/var/lib/mousehole"
+      env:
+        MOUSEHOLE_AUTH_PASSWORD: "{{ bws_secrets.MOUSEHOLE_AUTH_PASSWORD }}"
+        MOUSEHOLE_ALLOWED_HOSTS: "mousehole.{{ ingress_domain }}"
+        # HAProxy ends TLS, so the browser's https Origin never matches the http request it forwards.
+        MOUSEHOLE_ALLOWED_ORIGINS: "https://mousehole.{{ ingress_domain }}"
+        MOUSEHOLE_HTTPS_ONLY_COOKIES: "true"

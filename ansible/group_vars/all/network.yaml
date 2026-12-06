@@ -78,6 +78,7 @@ networks:
     addresses:
       opnsense: 10.11.50.1
       qbittorrent: 10.11.50.10
+      mousehole: 10.11.50.11
 
   backdoor:
     description: "opnsense:3 only, for a laptop when the trunk is broken: OPNsense UI and SSH only"

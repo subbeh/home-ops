@@ -5,7 +5,7 @@ From [`ansible/inventory.yml`](../ansible/inventory.yml). Services are assigned 
 
 | Host | Groups | Tailnet | Services domain | Services |
 |---|---|---|---|---|
-| nas-media | debian, local |  |  | qbittorrent, sabnzbd, audiobookshelf, restic |
+| nas-media | debian, local |  |  | qbittorrent, mousehole, sabnzbd, audiobookshelf, restic |
 | nas-svc | debian, local |  |  | whoami, gluetun, metube, sts, copyparty, restic |
 | nuc-svc | debian, local |  |  | crawl4ai, restic |
 | opnsense | local | opnsense.sbbh.cloud (100.66.175.26) |  |  |

@@ -18,6 +18,7 @@ Every Service defined in [`ansible/services/`](../../ansible/services/). Version
 | [hermes](../../ansible/services/hermes.yaml) | Hermes Agent, a personal assistant on OpenCode Go reached over Discord | vps | [hermes.vps.sbbh.cloud](https://hermes.vps.sbbh.cloud) | [hermes/](hermes/README.md) |
 | [karakeep](../../ansible/services/karakeep.yaml) | Bookmark manager with full-text search and page archiving |  |  |  |
 | [metube](../../ansible/services/metube.yaml) | yt-dlp web UI that downloads into the media share | nas-svc | [metube.svc.sbbh.cloud](https://metube.svc.sbbh.cloud) |  |
+| [mousehole](../../ansible/services/mousehole.yaml) | Updates MyAnonaMouse with qbittorrent's ProtonVPN exit IP | nas-media | [mousehole.svc.sbbh.cloud](https://mousehole.svc.sbbh.cloud) |  |
 | [opengym](../../ansible/services/opengym.yaml) | Workout tracker | vps | [gym.vps.sbbh.cloud](https://gym.vps.sbbh.cloud) |  |
 | [qbittorrent](../../ansible/services/qbittorrent.yaml) | BitTorrent client that downloads through ProtonVPN | nas-media | [qbittorrent.svc.sbbh.cloud](https://qbittorrent.svc.sbbh.cloud) |  |
 | [restic](../../ansible/services/restic.yaml) | Hourly encrypted backups of /opt/data and the workspace to a Hetzner Storage Box | nas-media, nas-svc, nuc-svc, vps |  |  |
