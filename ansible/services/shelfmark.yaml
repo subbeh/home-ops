@@ -1,8 +1,9 @@
 ---
 # Finds books (direct sources, and MAM through prowlarr and qbittorrent) and puts them in
-# calibre-web-automated's ingest folder, and audiobooks in audiobookshelf's library. On the vpn Network as qbittorrent is, so its downloads and
-# searches leave through ProtonVPN. No login: only the home ingress reaches it. The standard image
-# bundles Chromium for Cloudflare challenges and wants ~2 GB, see nas-media's memory in pve_lxcs.
+# calibre-web-automated's ingest folder, and audiobooks in audiobookshelf's library. On the vpn
+# Network as qbittorrent is, so its downloads and searches leave through ProtonVPN. No login: only
+# the home ingress reaches it. The standard image bundles Chromium for Cloudflare challenges and
+# wants ~2 GB, see nas-media's memory in pve_lxcs.
 # See https://github.com/calibrain/shelfmark/blob/main/docs/environment-variables.md
 shelfmark:
   description: Book and audiobook search and downloader that feeds calibre-web-automated and audiobookshelf
