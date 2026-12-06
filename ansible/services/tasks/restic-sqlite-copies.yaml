@@ -3,9 +3,10 @@
 # each; see restic.yaml and docs/runbooks/restore-backup.md#restore-a-sqlite-db. On the Host, as
 # root: restic-backup's image has no sqlite3, and it mounts /opt/data read-only, which can't
 # safely read a WAL-mode db that is being written to.
-- name: restic | Install sqlite3
+# curl and jq push the result to Gatus: minimal LXC templates (nas-media) ship without them.
+- name: restic | Install sqlite3, curl and jq
   ansible.builtin.apt:
-    name: sqlite3
+    name: [sqlite3, curl, jq]
     cache_valid_time: 3600
 
 - name: restic | Copy SQLite dbs hourly
