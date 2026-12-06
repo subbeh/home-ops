@@ -7,10 +7,11 @@ calibre-web-automated:
 
   no_log: true
 
-  # HAProxy on OPNsense forwards calibre-web-automated.<ingress_domain> to this published port.
-  # Gatus checks the login page, as / redirects to it.
+  # HAProxy on OPNsense forwards calibre-web-automated.<ingress_domain>, and calibre as the short
+  # name, to this published port. Gatus checks the login page, as / redirects to it.
   ingress:
     port: 8083
+    aliases: [calibre]
     check: /login
 
   files:
