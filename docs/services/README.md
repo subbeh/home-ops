@@ -9,6 +9,7 @@ Every Service defined in [`ansible/services/`](../../ansible/services/). Version
 | [audiobookshelf](../../ansible/services/audiobookshelf.yaml) | Audiobook server and player | nas-media | [audiobookshelf.svc.sbbh.cloud](https://audiobookshelf.svc.sbbh.cloud) |  |
 | [aven](../../ansible/services/aven.yaml) | Sync server for the Aven task manager, plus the MCP server hermes uses | vps | [aven.vps.sbbh.cloud](https://aven.vps.sbbh.cloud) |  |
 | [backrest](../../ansible/services/backrest.yaml) | Web UI to browse and restore the restic backups | vps | [backups.vps.sbbh.cloud](https://backups.vps.sbbh.cloud) |  |
+| [calibre-web-automated](../../ansible/services/calibre-web-automated.yaml) | Ebook library that imports new books from its ingest folder | nas-media | [calibre-web-automated.svc.sbbh.cloud](https://calibre-web-automated.svc.sbbh.cloud) |  |
 | [copyparty](../../ansible/services/copyparty.yaml) | Web file manager for nas-svc's Service data and the media share | nas-svc | [copyparty.svc.sbbh.cloud](https://copyparty.svc.sbbh.cloud) |  |
 | [crawl4ai](../../ansible/services/crawl4ai.yaml) | Crawl4AI page reader that turns web pages into markdown for Hermes and Claude Code | nuc-svc | [crawl4ai.svc.sbbh.cloud](https://crawl4ai.svc.sbbh.cloud) |  |
 | [docker-socket-proxy](../../ansible/services/docker-socket-proxy.yaml) | Docker socket proxy that lets hermes list containers and read their logs | vps |  |  |
@@ -20,11 +21,13 @@ Every Service defined in [`ansible/services/`](../../ansible/services/). Version
 | [metube](../../ansible/services/metube.yaml) | yt-dlp web UI that downloads into the media share | nas-svc | [metube.svc.sbbh.cloud](https://metube.svc.sbbh.cloud) |  |
 | [mousehole](../../ansible/services/mousehole.yaml) | Updates MyAnonaMouse with qbittorrent's ProtonVPN exit IP | nas-media | [mousehole.svc.sbbh.cloud](https://mousehole.svc.sbbh.cloud) |  |
 | [opengym](../../ansible/services/opengym.yaml) | Workout tracker | vps | [gym.vps.sbbh.cloud](https://gym.vps.sbbh.cloud) |  |
+| [prowlarr](../../ansible/services/prowlarr.yaml) | Indexer manager that searches through ProtonVPN | nas-media | [prowlarr.svc.sbbh.cloud](https://prowlarr.svc.sbbh.cloud) |  |
 | [qbittorrent](../../ansible/services/qbittorrent.yaml) | BitTorrent client that downloads through ProtonVPN | nas-media | [qbittorrent.svc.sbbh.cloud](https://qbittorrent.svc.sbbh.cloud) |  |
 | [restic](../../ansible/services/restic.yaml) | Hourly encrypted backups of /opt/data and the workspace to a Hetzner Storage Box | nas-media, nas-svc, nuc-svc, vps |  |  |
 | [sabnzbd](../../ansible/services/sabnzbd.yaml) | Usenet downloader | nas-media | [sabnzbd.svc.sbbh.cloud](https://sabnzbd.svc.sbbh.cloud) |  |
 | [searxng](../../ansible/services/searxng.yaml) | SearXNG metasearch, the web search backend for Hermes | vps |  |  |
 | [semaphore](../../ansible/services/semaphore.yaml) | Ansible UI that runs Auto-deploys | vps | [semaphore.vps.sbbh.cloud](https://semaphore.vps.sbbh.cloud) |  |
+| [shelfmark](../../ansible/services/shelfmark.yaml) | Book search and downloader that feeds calibre-web-automated | nas-media | [shelfmark.svc.sbbh.cloud](https://shelfmark.svc.sbbh.cloud) |  |
 | [syncthing](../../ansible/services/syncthing.yaml) | File sync between devices | vps | [syncthing.vps.sbbh.cloud](https://syncthing.vps.sbbh.cloud) |  |
 | [traefik](../../ansible/services/traefik.yaml) | Reverse proxy with a wildcard TLS cert for tailnet-only Services | vps | [traefik.vps.sbbh.cloud](https://traefik.vps.sbbh.cloud) |  |
 | [unifi](../../ansible/services/unifi.yaml) | UniFi Network Application that adopts and manages the home UniFi gear | vps | [unifi.vps.sbbh.cloud](https://unifi.vps.sbbh.cloud) |  |

@@ -1,0 +1,35 @@
+---
+# Restored from the old cluster's backup into its data dir before the first Deploy; its users and
+# settings are in there. It imports whatever lands in its ingest folder, which shelfmark fills.
+# See https://github.com/crocodilestick/Calibre-Web-Automated#quick-install-
+calibre-web-automated:
+  description: Ebook library that imports new books from its ingest folder
+
+  no_log: true
+
+  # HAProxy on OPNsense forwards calibre-web-automated.<ingress_domain> to this published port.
+  # Gatus checks the login page, as / redirects to it.
+  ingress:
+    port: 8083
+    check: /login
+
+  files:
+    - dest: "{{ services_data_dir }}/calibre-web-automated/config"
+      owner: "1000"
+      group: "1000"
+
+  containers:
+    - image: ghcr.io/crocodilestick/calibre-web-automated:v4.0.8
+      ports:
+        - "8083:8083"
+      volumes:
+        - "{{ services_data_dir }}/calibre-web-automated/config:/config"
+        # pve-nas's /data/nvme/media/books/ebooks, at the path its settings use.
+        - "/data/ebooks:/calibre-library"
+        # Inside pve-nas's downloads share, where shelfmark puts its downloads.
+        - "/data/downloads/temp/cwa-book-ingest:/cwa-book-ingest"
+      env:
+        # The owner of the library and the downloads share, see idmap in pve-nas's pve_lxcs.
+        PUID: "1000"
+        PGID: "1000"
+        HARDCOVER_TOKEN: "{{ bws_secrets.CWA_HARDCOVER_TOKEN }}"

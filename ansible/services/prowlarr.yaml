@@ -1,0 +1,48 @@
+---
+# Indexer manager: shelfmark searches through it, and it hands torrents to qbittorrent. On the vpn
+# Network as qbittorrent is, so indexer searches leave through ProtonVPN.
+#
+# Restored from the old cluster's backup into its data dir before the first Deploy. Its MAM indexer
+# needs a mam_id session of its own, locked to the ProtonVPN exit IP or ASN: mousehole's is
+# separate and must not be reused. Its qBittorrent download client is at qbittorrent's vpn address.
+# See https://github.com/home-operations/containers/tree/main/apps/prowlarr
+prowlarr:
+  description: Indexer manager that searches through ProtonVPN
+
+  no_log: true
+
+  # HAProxy on OPNsense forwards prowlarr.<ingress_domain> to the container's own address. Gatus
+  # checks /ping, which needs no login.
+  ingress:
+    port: 9696
+    network: vpn
+    check: /ping
+
+  tasks:
+    pre: [vpn-network.yaml]
+
+  files:
+    - dest: "{{ services_data_dir }}/prowlarr/config"
+      owner: "1000"
+      group: "1000"
+
+  containers:
+    - image: ghcr.io/home-operations/prowlarr:3.1.0.5799
+      user: "1000:1000"
+      # Only vpn, as qbittorrent: on the default network too, its traffic could leave through the Host.
+      network_mode: vpn
+      networks:
+        - name: vpn
+          ipv4_address: "{{ networks.vpn.addresses.prowlarr }}"
+      # Proton's, through the tunnel.
+      dns_servers: [10.2.0.1]
+      volumes:
+        - "{{ services_data_dir }}/prowlarr/config:/config"
+      env:
+        PROWLARR__SERVER__PORT: "9696"
+        # No login, as on the old cluster: only the home ingress reaches it.
+        PROWLARR__AUTH__METHOD: External
+        PROWLARR__AUTH__REQUIRED: DisabledForLocalAddresses
+        # shelfmark uses the same key.
+        PROWLARR__AUTH__APIKEY: "{{ bws_secrets.PROWLARR_API_KEY }}"
+        PROWLARR__LOG__DBENABLED: "False"

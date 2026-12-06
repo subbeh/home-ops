@@ -1,0 +1,51 @@
+---
+# Finds books (direct sources, and MAM through prowlarr and qbittorrent) and puts them in
+# calibre-web-automated's ingest folder. On the vpn Network as qbittorrent is, so its downloads and
+# searches leave through ProtonVPN. No login: only the home ingress reaches it. The standard image
+# bundles Chromium for Cloudflare challenges and wants ~2 GB, see nas-media's memory in pve_lxcs.
+# See https://github.com/calibrain/shelfmark/blob/main/docs/environment-variables.md
+shelfmark:
+  description: Book search and downloader that feeds calibre-web-automated
+
+  no_log: true
+
+  # HAProxy on OPNsense forwards shelfmark.<ingress_domain> to the container's own address. Gatus
+  # checks /api/health, which needs no login; a 503 there means its downloads are stuck, and a
+  # restart fixes it.
+  ingress:
+    port: 8084
+    network: vpn
+    check: /api/health
+
+  tasks:
+    pre: [vpn-network.yaml]
+
+  files:
+    - dest: "{{ services_data_dir }}/shelfmark/config"
+      owner: "1000"
+      group: "1000"
+
+  containers:
+    - image: ghcr.io/calibrain/shelfmark:v1.8.0
+      # Only vpn, as qbittorrent: on the default network too, its traffic could leave through the Host.
+      network_mode: vpn
+      networks:
+        - name: vpn
+          ipv4_address: "{{ networks.vpn.addresses.shelfmark }}"
+      # Proton's, through the tunnel.
+      dns_servers: [10.2.0.1]
+      volumes:
+        - "{{ services_data_dir }}/shelfmark/config:/config"
+        # At qbittorrent's path, so the paths it reports exist here. The ingest folder is inside it.
+        - "/data/downloads:/media/downloads"
+      env:
+        # The owner of the downloads share, see idmap in pve-nas's pve_lxcs.
+        PUID: "1000"
+        PGID: "1000"
+        INGEST_DIR: /media/downloads/temp/cwa-book-ingest
+        PROWLARR_ENABLED: "true"
+        PROWLARR_URL: "http://{{ networks.vpn.addresses.prowlarr }}:9696"
+        PROWLARR_API_KEY: "{{ bws_secrets.PROWLARR_API_KEY }}"
+        # qbittorrent skips its login for 10.11.0.0/16. It keeps the torrent, so MAM ones keep seeding.
+        PROWLARR_TORRENT_CLIENT: qbittorrent
+        QBITTORRENT_URL: "http://{{ networks.vpn.addresses.qbittorrent }}:8080"

@@ -75,6 +75,8 @@ A MAC makes the address a DHCP reservation on OPNsense; the rest are static on t
 | opnsense | 10.11.50.1 | opnsense.vpn.home.sbbh.cloud |  |
 | qbittorrent | 10.11.50.10 | qbittorrent.vpn.home.sbbh.cloud, qbittorrent.home.sbbh.cloud |  |
 | mousehole | 10.11.50.11 | mousehole.vpn.home.sbbh.cloud, mousehole.home.sbbh.cloud |  |
+| prowlarr | 10.11.50.12 | prowlarr.vpn.home.sbbh.cloud, prowlarr.home.sbbh.cloud |  |
+| shelfmark | 10.11.50.13 | shelfmark.vpn.home.sbbh.cloud, shelfmark.home.sbbh.cloud |  |
 
 ### backdoor
 
