@@ -139,3 +139,9 @@ gatus:
         url: "https://status.{{ services_domain }}/health"
         conditions:
           - "[STATUS] == 200"
+
+  homepage:
+    group: Infrastructure
+    widget:
+      type: gatus
+      url: "https://status.{{ services_domain }}"

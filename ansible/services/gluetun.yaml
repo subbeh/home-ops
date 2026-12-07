@@ -61,3 +61,6 @@ gluetun:
         FIREWALL_OUTBOUND_SUBNETS: "{{ (tailnet_routes.opnsense.routes + [networks.tailnet.cidr]) | join(',') }}"
         # Default 127.0.0.1:9999, unreachable through the published port; 9999 is taken on nas-svc.
         HEALTH_SERVER_ADDRESS: ":9998"
+
+  homepage:
+    group: Infrastructure

@@ -45,3 +45,6 @@ mousehole:
         # HAProxy ends TLS, so the browser's https Origin never matches the http request it forwards.
         MOUSEHOLE_ALLOWED_ORIGINS: "https://mousehole.{{ ingress_domain }}"
         MOUSEHOLE_HTTPS_ONLY_COOKIES: "true"
+
+  homepage:
+    group: Media

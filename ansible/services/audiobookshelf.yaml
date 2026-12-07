@@ -4,6 +4,8 @@
 audiobookshelf:
   description: Audiobook server and player
 
+  no_log: true
+
   # HAProxy on OPNsense forwards audiobookshelf.<ingress_domain> to this published port.
   ingress:
     port: 13378
@@ -30,3 +32,11 @@ audiobookshelf:
         METADATA_PATH: /config/metadata
         # Its restored settings say /metadata/backups, which isn't mounted.
         BACKUP_PATH: /config/metadata/backups
+
+  homepage:
+    group: Media
+    widget:
+      type: audiobookshelf
+      url: "https://audiobookshelf.{{ ingress_domain }}"
+      # An admin's API token: Settings > Users > the user.
+      key: "{{ bws_secrets.AUDIOBOOKSHELF_API_KEY }}"

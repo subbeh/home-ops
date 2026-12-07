@@ -30,3 +30,6 @@ core_packages:
   - vim
   - wget
   - zip
+
+# The Glances API major the Host's package serves (playbooks/hosts.yaml), for homepage's widgets.
+glances_version: 4

@@ -1,6 +1,7 @@
 ---
 covers:
   - ansible/services/semaphore.yaml
+  - ansible/services/homepage.yaml
   - terraform/tfe-admin/main.tf
   - terraform/tailscale/main.tf
   - .github/workflows/deploy.yaml
@@ -84,6 +85,18 @@ Org `sbbh-cloud`.
 
 - [x] Install the Mend Renovate GitHub App (https://github.com/apps/renovate): plan **Renovate Only** (the other one is the paid Mend platform), **Only select repositories** → `home-ops`, mode **Scan and Alert** (Scan Only is silent: no PRs).
 - [x] Merge the "pin dependencies" PR. It Auto-deploys every Service it touches; deploy Semaphore by hand afterwards for its pin to take effect.
+
+## Homepage
+
+Keys for the dashboard's widgets, read on homepage's Deploy. The Proxmox and OPNsense ones belong to a read-only `monitoring` user, so other monitoring can reuse them. Each goes in `.bws.yaml`; the header of `ansible/services/homepage.yaml` says which widget uses which.
+
+- [ ] Proxmox (either node; the cluster shares it): Datacenter → Permissions → Users → Add `monitoring@pve`; Permissions → Add → User Permission, path `/`, role **PVEAuditor**; API Tokens → Add for `monitoring@pve`, ID `monitoring`, Privilege Separation off. `monitoring@pve!monitoring` → `HOMEPAGE_PVE_TOKEN_ID`, the secret → `HOMEPAGE_PVE_TOKEN_SECRET`.
+- [ ] OPNsense: System → Access → Users → Add `monitoring` with a scrambled password and only **Diagnostics: System Activity** and **Status: Traffic Graph** (Reporting: Traffic) as privileges; then its API key. The key → `HOMEPAGE_OPNSENSE_KEY`, the secret → `HOMEPAGE_OPNSENSE_SECRET`.
+- [ ] qBittorrent: Options → WebUI → Authentication → API Key → `QBITTORRENT_API_KEY`.
+- [ ] SABnzbd: Config → General → API Key → `SABNZBD_API_KEY`.
+- [ ] Audiobookshelf: Settings → Users → an admin → API token → `AUDIOBOOKSHELF_API_KEY`.
+- [ ] calibre-web-automated: Admin → Add new user `homepage`, with no rights beyond reading → its password in `HOMEPAGE_CWA_PASSWORD`.
+- [ ] Run `ansible/playbooks/hosts.yaml` (laptop, `--check --diff` first) so every Host serves Glances, then Deploy homepage.
 
 ## Moving from the archive
 

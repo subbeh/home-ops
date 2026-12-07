@@ -75,3 +75,6 @@ aven:
         url: "http://aven-mcp:3747/mcp"
         conditions:
           - "[STATUS] == 401"
+
+  homepage:
+    icon: mdi-checkbox-marked-outline

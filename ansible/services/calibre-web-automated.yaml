@@ -34,3 +34,13 @@ calibre-web-automated:
         PUID: "1000"
         PGID: "1000"
         HARDCOVER_TOKEN: "{{ bws_secrets.CWA_HARDCOVER_TOKEN }}"
+
+  homepage:
+    group: Media
+    icon: calibre-web.png
+    widget:
+      type: calibreweb
+      url: "https://calibre-web-automated.{{ ingress_domain }}"
+      # A read-only user of its own.
+      username: homepage
+      password: "{{ bws_secrets.HOMEPAGE_CWA_PASSWORD }}"

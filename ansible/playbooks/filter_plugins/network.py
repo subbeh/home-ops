@@ -219,6 +219,44 @@ def ingress_gatus_endpoints(routes, domain, resolver):
             for r in routes]
 
 
+def homepage_services(hostvars, hosts, services_configs, routes, ingress_domain, private, extra):
+    """Homepage's services.yaml: a tile per Service with a URL, grouped and sorted by name. A home
+    ingress route opens https://<service>.<ingress_domain>. A Service with a container traefik
+    routes, on one of hosts that runs traefik, opens its first router rule's Host(), else the
+    container name under the Host's services_domain (traefik's default). A Service's optional
+    `homepage:` key sets its group (default Tools), icon (default <name>.png, from dashboard-icons)
+    and widget. Services named in private get no tile. extra holds tiles that aren't Services, each
+    with its group and name."""
+    hrefs = {r["service"]: f"https://{r['service']}.{ingress_domain}" for r in routes}
+    for host in hosts:
+        assigned = hostvars[host].get("services") or []
+        if "traefik" not in assigned:
+            continue
+        for name in assigned:
+            for container in (services_configs.get(name) or {}).get("containers", []):
+                labels = container.get("labels") or {}
+                if labels.get("traefik.enable") != "true":
+                    continue
+                rules = [v for k, v in labels.items() if k.startswith("traefik.http.routers.") and k.endswith(".rule")]
+                match = re.search(r"Host\(`([^`]+)`\)", rules[0]) if rules else None
+                default = f"{container.get('name', name)}.{hostvars[host]['services_domain']}"
+                hrefs.setdefault(name, f"https://{match.group(1) if match else default}")
+
+    groups = {}
+    for name, href in hrefs.items():
+        if name in private:
+            continue
+        config = services_configs[name].get("homepage") or {}
+        tile = {"href": href, "icon": config.get("icon", f"{name}.png"),
+                "description": services_configs[name].get("description", "")}
+        if "widget" in config:
+            tile["widget"] = config["widget"]
+        groups.setdefault(config.get("group", "Tools"), {})[name] = tile
+    for tile in extra:
+        groups.setdefault(tile["group"], {})[tile["name"]] = {k: v for k, v in tile.items() if k not in ("group", "name")}
+    return [{group: [{name: groups[group][name]} for name in sorted(groups[group])]} for group in sorted(groups)]
+
+
 def _alias(name):
     """OPNsense alias names allow letters, digits and underscores only."""
     return name.replace("-", "_")
@@ -279,5 +317,5 @@ class FilterModule:
                 "router_interfaces": router_interfaces, "dhcp_reservations": dhcp_reservations,
                 "dns_hosts": dns_hosts, "gatus_endpoints": gatus_endpoints,
                 "ingress_routes": ingress_routes, "ingress_gatus_endpoints": ingress_gatus_endpoints,
-                "firewall_aliases": firewall_aliases,
+                "homepage_services": homepage_services, "firewall_aliases": firewall_aliases,
                 "firewall_rules": firewall_rules}

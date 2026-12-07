@@ -94,3 +94,9 @@ traefik:
         url: "https://traefik.{{ services_domain }}/dashboard/"
         conditions:
           - "[STATUS] == 200"
+
+  homepage:
+    group: Infrastructure
+    widget:
+      type: traefik
+      url: "https://traefik.{{ services_domain }}"

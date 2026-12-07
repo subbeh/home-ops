@@ -46,3 +46,10 @@ prowlarr:
         # shelfmark uses the same key.
         PROWLARR__AUTH__APIKEY: "{{ bws_secrets.PROWLARR_API_KEY }}"
         PROWLARR__LOG__DBENABLED: "False"
+
+  homepage:
+    group: Media
+    widget:
+      type: prowlarr
+      url: "https://prowlarr.{{ ingress_domain }}"
+      key: "{{ bws_secrets.PROWLARR_API_KEY }}"

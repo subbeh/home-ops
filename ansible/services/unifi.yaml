@@ -109,3 +109,6 @@ unifi:
         url: "https://unifi.{{ services_domain }}/status"
         conditions:
           - "[STATUS] == 200"
+
+  homepage:
+    group: Infrastructure

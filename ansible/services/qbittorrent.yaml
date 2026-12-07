@@ -9,6 +9,8 @@
 qbittorrent:
   description: BitTorrent client that downloads through ProtonVPN
 
+  no_log: true
+
   # HAProxy on OPNsense forwards qbittorrent.<ingress_domain> to the container's own address.
   ingress:
     port: 8080
@@ -46,3 +48,11 @@ qbittorrent:
       env:
         UMASK: "022"
         QBT_WEBUI_PORT: "8080"
+
+  homepage:
+    group: Media
+    widget:
+      type: qbittorrent
+      url: "https://qbittorrent.{{ ingress_domain }}"
+      # Options > WebUI > Authentication > API Key.
+      key: "{{ bws_secrets.QBITTORRENT_API_KEY }}"

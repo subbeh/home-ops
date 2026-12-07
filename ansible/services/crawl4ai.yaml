@@ -28,3 +28,6 @@ crawl4ai:
       shm_size: 1g
       env:
         CRAWL4AI_API_TOKEN: "{{ bws_secrets.CRAWL4AI_API_TOKEN }}"
+
+  homepage:
+    icon: mdi-spider-web

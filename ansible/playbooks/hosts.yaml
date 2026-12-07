@@ -71,6 +71,43 @@
         state: "{{ 'stopped' if not _iperf3_serve else 'restarted' if _iperf3_bind is changed else 'started' }}"
         daemon_reload: "{{ _iperf3_bind is changed or not _iperf3_serve }}"
 
+    # Glances' API, for homepage's CPU, memory and disk widgets. Bound like iperf3 above. shortcut:
+    # no auth, so the LAN and tailnet can read these stats too; add Glances' --password if that matters.
+    - name: Install Glances
+      ansible.builtin.apt:
+        # Its web server's libraries are Recommends, beside a compiler, matplotlib and scipy, so only those.
+        name: [glances, "{{ 'python3-bottle' if ansible_facts.distribution == 'Ubuntu' else 'python3-uvicorn' }}"]
+        install_recommends: false
+
+    # Replaces any packaged unit of the same name whole.
+    - name: Write the Glances unit
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/glances.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Glances API for homepage
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          ExecStart=/usr/bin/glances -w --disable-webui -B {{ networks.servers.addresses[inventory_hostname] | default(networks.tailnet.addresses[inventory_hostname]) }} -p 61208
+          Restart=always
+          RestartSec=15
+
+          [Install]
+          WantedBy=multi-user.target
+      register: _glances_unit
+
+    - name: Run Glances
+      ansible.builtin.systemd_service:
+        name: glances
+        enabled: true
+        state: "{{ 'restarted' if _glances_unit is changed else 'started' }}"
+        daemon_reload: "{{ _glances_unit is changed }}"
+      # Fails in check mode before the first real run wrote the unit.
+      ignore_errors: "{{ ansible_check_mode }}"
+
     # For Semaphore's hosts-update template. lineinfile, not authorized_key: on pve Hosts the file
     # links to /etc/pve/priv/authorized_keys, and lineinfile writes through the link.
     - name: Authorize Semaphore's SSH key for the Ansible user

@@ -11,4 +11,4 @@ From [`ansible/inventory.yml`](../ansible/inventory.yml). Services are assigned 
 | opnsense | local | opnsense.sbbh.cloud (100.66.175.26) |  |  |
 | pve-nas | debian, local, pve |  |  |  |
 | pve-nuc | debian, local, pve |  |  |  |
-| vps | debian, remote | vps.tailnet-7233.ts.net (100.77.96.125) | vps.sbbh.cloud | traefik, syncthing, aven, opengym, restic, backrest, gatus, semaphore, atuin, docker-socket-proxy, hermes, searxng, unifi, dufs |
+| vps | debian, remote | vps.tailnet-7233.ts.net (100.77.96.125) | vps.sbbh.cloud | traefik, syncthing, aven, opengym, restic, backrest, gatus, semaphore, atuin, docker-socket-proxy, hermes, searxng, unifi, dufs, homepage |

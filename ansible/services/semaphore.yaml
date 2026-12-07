@@ -76,3 +76,6 @@ semaphore:
         url: "https://semaphore.{{ services_domain }}/api/ping"
         conditions:
           - "[STATUS] == 200"
+
+  homepage:
+    group: Infrastructure

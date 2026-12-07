@@ -152,6 +152,35 @@ class OpnsenseFilters(unittest.TestCase):
         with self.assertRaises(ValueError):
             network.ingress_routes(hostvars, ["svc", "bare"], configs, nets)
 
+    def test_homepage_services(self):
+        hostvars = {"vps": {"services": ["traefik", "gatus", "unifi", "worker", "secret"], "services_domain": "vps.example"},
+                    "home": {"services": ["web"]}}  # no traefik, so no services_domain needed
+        configs = {
+            "traefik": {"description": "Proxy", "containers": [{"labels": {
+                "traefik.enable": "true", "traefik.http.routers.dashboard.rule": "Host(`traefik.vps.example`)"}}],
+                "homepage": {"group": "Infrastructure"}},
+            "gatus": {"description": "Status", "containers": [{"labels": {
+                "traefik.enable": "true", "traefik.http.routers.gatus.rule": "Host(`status.vps.example`) || Host(`s.vps.example`)"}}],
+                "homepage": {"widget": {"type": "gatus"}}},
+            "unifi": {"description": "UniFi", "containers": [{"name": "unifi", "labels": {"traefik.enable": "true"}},
+                                                             {"name": "unifi-db"}]},
+            "worker": {"description": "No UI", "containers": [{}]},
+            "secret": {"containers": [{"labels": {"traefik.enable": "true"}}]},
+            "web": {"description": "Web", "ingress": {"port": 80}, "homepage": {"group": "Media", "icon": "mdi-web"}},
+        }
+        routes = [{"service": "web", "names": ["web"]}]
+        extra = [{"group": "Infrastructure", "name": "Proxmox", "href": "https://pve:8006", "icon": "proxmox.png"}]
+        got = network.homepage_services(hostvars, ["vps", "home"], configs, routes, "svc.example", ["secret"], extra)
+        self.assertEqual([list(g) for g in got], [["Infrastructure"], ["Media"], ["Tools"]])
+        self.assertEqual(got[0]["Infrastructure"], [
+            {"Proxmox": {"href": "https://pve:8006", "icon": "proxmox.png"}},
+            {"traefik": {"href": "https://traefik.vps.example", "icon": "traefik.png", "description": "Proxy"}}])
+        self.assertEqual(got[1]["Media"], [{"web": {"href": "https://web.svc.example", "icon": "mdi-web", "description": "Web"}}])
+        self.assertEqual(got[2]["Tools"], [
+            {"gatus": {"href": "https://status.vps.example", "icon": "gatus.png", "description": "Status",
+                       "widget": {"type": "gatus"}}},
+            {"unifi": {"href": "https://unifi.vps.example", "icon": "unifi.png", "description": "UniFi"}}])
+
     def test_firewall_aliases(self):
         got = {a["name"]: (a["type"], a["content"]) for a in network.firewall_aliases(self.NETS, {"k8s-lb": {"cidr": "10.8.0.0/24"}})}
         self.assertEqual(got["k8s_lb"], ("network", ["10.8.0.0/24"]))

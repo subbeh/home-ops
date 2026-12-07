@@ -47,3 +47,6 @@ backrest:
         url: "https://backups.{{ services_domain }}/"
         conditions:
           - "[STATUS] == 200"
+
+  homepage:
+    group: Infrastructure

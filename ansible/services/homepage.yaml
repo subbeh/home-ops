@@ -1,0 +1,91 @@
+---
+# One page linking every Service, with live stats from the apps that offer them and CPU, memory and
+# disk per Host. The tiles are generated: a home ingress route or a traefik router gives a Service
+# one on the next Deploy of homepage, and its optional `homepage:` key sets the group, icon and widget
+# (the homepage_services filter). Widgets reach the home apps through HAProxy on OPNsense over the
+# tailnet's subnet route, as Gatus does, and each Host's Glances (playbooks/hosts.yaml).
+#
+# Widget keys, by hand (docs/runbooks/manual-setup.md): HOMEPAGE_PVE_TOKEN_ID and _SECRET, a
+# Proxmox API token with PVEAuditor; HOMEPAGE_OPNSENSE_KEY and _SECRET, an OPNsense API key whose
+# user has only the widget's privileges. See https://gethomepage.dev
+homepage:
+  description: Dashboard linking every Service, with app widgets and Host metrics
+
+  no_log: true
+
+  vars:
+    # Private Services' files are only in the main checkout, and their names stay out of the repo.
+    homepage_routes: >-
+      {{ hostvars | ingress_routes(groups['local'], services_configs, networks)
+         | rejectattr('service', 'in', services_private) | list }}
+
+  files:
+    - dest: "{{ services_data_dir }}/homepage/config"
+    - dest: "{{ services_data_dir }}/homepage/config/settings.yaml"
+      content: |
+        title: Home
+        theme: dark
+        color: slate
+        headerStyle: clean
+        layout:
+          Infrastructure:
+            style: row
+            columns: 4
+            icon: mdi-server
+          Media:
+            style: row
+            columns: 4
+            icon: mdi-play-circle
+          Tools:
+            style: row
+            columns: 4
+            icon: mdi-tools
+    - dest: "{{ services_data_dir }}/homepage/config/services.yaml"
+      content: >-
+        {{ hostvars | homepage_services(groups['all'], services_configs, homepage_routes, ingress_domain, services_private, [
+             {'group': 'Infrastructure', 'name': 'Proxmox', 'icon': 'proxmox.png',
+              'href': 'https://pve-nuc.' ~ home_domain ~ ':8006',
+              'widget': {'type': 'proxmox', 'url': 'https://' ~ networks.servers.addresses['pve-nuc'] ~ ':8006',
+                         'username': bws_secrets.HOMEPAGE_PVE_TOKEN_ID, 'password': bws_secrets.HOMEPAGE_PVE_TOKEN_SECRET}},
+             {'group': 'Infrastructure', 'name': 'OPNsense', 'icon': 'opnsense.png',
+              'href': 'https://' ~ hostvars.opnsense.ansible_host ~ ':8443',
+              'widget': {'type': 'opnsense', 'url': 'https://' ~ networks.tailnet.addresses.opnsense ~ ':8443',
+                         'username': bws_secrets.HOMEPAGE_OPNSENSE_KEY, 'password': bws_secrets.HOMEPAGE_OPNSENSE_SECRET}},
+           ]) | to_nice_yaml(indent=2) }}
+    # CPU, memory and root disk per Debian Host, from its Glances (playbooks/hosts.yaml).
+    - dest: "{{ services_data_dir }}/homepage/config/widgets.yaml"
+      content: |
+        {% for host in groups['debian'] %}
+        - glances:
+            label: {{ host }}
+            url: http://{{ networks.servers.addresses[host] | default(networks.tailnet.addresses[host]) }}:61208
+            version: {{ hostvars[host].glances_version }}
+            disk: /
+        {% endfor %}
+    - dest: "{{ services_data_dir }}/homepage/config/bookmarks.yaml"
+      content: "[]\n"
+
+  containers:
+    - image: ghcr.io/gethomepage/homepage:v2.9.1@sha256:62d91aa40aaa6ce04facb0d378d683f0b1e1b55c5d529153ecf589d87e5fd35e
+      # Home ingress names have no public record; like Gatus, reach HAProxy on OPNsense over the
+      # tailnet's subnet route. Not homepage_routes: the role reads containers before it sets vars.
+      etc_hosts: >-
+        {{ dict(hostvars | ingress_routes(groups['local'], services_configs, networks)
+           | map(attribute='service') | reject('in', services_private) | product([ingress_domain]) | map('join', '.')
+           | zip_longest([], fillvalue=networks.servers.addresses.opnsense)) }}
+      labels:
+        traefik.enable: "true"
+        traefik.http.routers.homepage.rule: "Host(`home.{{ services_domain }}`)"
+        traefik.http.services.homepage.loadbalancer.server.port: "3000"
+      volumes:
+        - "{{ services_data_dir }}/homepage/config:/app/config"
+      env:
+        HOMEPAGE_ALLOWED_HOSTS: "home.{{ services_domain }}"
+
+  gatus:
+    endpoints:
+      - name: homepage
+        group: vps
+        url: "https://home.{{ services_domain }}/api/healthcheck"
+        conditions:
+          - "[STATUS] == 200"

@@ -4,6 +4,8 @@
 sabnzbd:
   description: Usenet downloader
 
+  no_log: true
+
   # HAProxy on OPNsense forwards sabnzbd.<ingress_domain> to this published port. Gatus checks the
   # version call, which needs no login.
   ingress:
@@ -32,3 +34,11 @@ sabnzbd:
         # private address space). The entrypoint writes both to its settings on every start.
         SABNZBD__HOST_WHITELIST_ENTRIES: "sabnzbd.{{ ingress_domain }}"
         SABNZBD__LOCAL_RANGES_ENTRIES: "{{ (tailnet_routes.opnsense.routes + [networks.tailnet.cidr]) | join(', ') }}"
+
+  homepage:
+    group: Media
+    widget:
+      type: sabnzbd
+      url: "https://sabnzbd.{{ ingress_domain }}"
+      # Config > General > API Key.
+      key: "{{ bws_secrets.SABNZBD_API_KEY }}"
