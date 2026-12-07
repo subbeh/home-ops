@@ -12,6 +12,10 @@ sabnzbd:
     port: 8080
     check: /api?mode=version
 
+  # Prowlarr's download client is at http://sabnzbd:8080, over this network.
+  tasks:
+    pre: [sabnzbd-api-network.yaml]
+
   files:
     - dest: "{{ services_data_dir }}/sabnzbd/config"
       owner: "1000"
@@ -23,6 +27,8 @@ sabnzbd:
       user: "1000:1000"
       ports:
         - "8080:8080"
+      networks:
+        - name: sabnzbd-api
       volumes:
         - "{{ services_data_dir }}/sabnzbd/config:/config"
         # pve-nas's /data/nvme/downloads, at the paths its settings use. Incomplete downloads stay on
@@ -32,8 +38,8 @@ sabnzbd:
       env:
         # It refuses other Host headers, and clients outside the local ranges (the tailnet isn't
         # private address space). The entrypoint writes both to its settings on every start.
-        SABNZBD__HOST_WHITELIST_ENTRIES: "sabnzbd.{{ ingress_domain }}"
-        SABNZBD__LOCAL_RANGES_ENTRIES: "{{ (tailnet_routes.opnsense.routes + [networks.tailnet.cidr]) | join(', ') }}"
+        SABNZBD__HOST_WHITELIST_ENTRIES: "sabnzbd.{{ ingress_domain }}, sabnzbd"
+        SABNZBD__LOCAL_RANGES_ENTRIES: "{{ (tailnet_routes.opnsense.routes + [networks.tailnet.cidr, '172.30.80.0/24']) | join(', ') }}"
 
   homepage:
     group: Media

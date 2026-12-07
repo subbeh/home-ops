@@ -4,7 +4,8 @@
 #
 # Restored from the old cluster's backup into its data dir before the first Deploy. Its MAM indexer
 # needs a mam_id session of its own, locked to the ProtonVPN exit IP or ASN: mousehole's is
-# separate and must not be reused. Its qBittorrent download client is at qbittorrent's vpn address.
+# separate and must not be reused. Its qBittorrent download client is at qbittorrent's vpn address,
+# and SABnzbd's at http://sabnzbd:8080 over the sabnzbd-api network.
 # See https://github.com/home-operations/containers/tree/main/apps/prowlarr
 prowlarr:
   description: Indexer manager that searches through ProtonVPN
@@ -19,7 +20,7 @@ prowlarr:
     check: /ping
 
   tasks:
-    pre: [vpn-network.yaml]
+    pre: [vpn-network.yaml, sabnzbd-api-network.yaml]
 
   files:
     - dest: "{{ services_data_dir }}/prowlarr/config"
@@ -34,6 +35,8 @@ prowlarr:
       networks:
         - name: vpn
           ipv4_address: "{{ networks.vpn.addresses.prowlarr }}"
+        # SABnzbd's API, at http://sabnzbd:8080. Internal, so it adds no way out.
+        - name: sabnzbd-api
       # Proton's, through the tunnel.
       dns_servers: [10.2.0.1]
       volumes:

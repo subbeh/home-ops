@@ -68,8 +68,6 @@ rules:
   - {network: servers, destination: vps, port: "5201", protocol: TCP/UDP, description: "servers: iperf3 on the vps"}
   - {network: iot, destination: internet, description: "iot: the internet"}
   - {network: vpn, destination: internet, gateway: PROTON, description: "vpn: the internet through ProtonVPN"}
-  # Prowlarr's download client: the API call only, SABnzbd itself stays off the VPN.
-  - {network: vpn, destination: nas-media, port: "8080", protocol: TCP, description: "vpn: SABnzbd on nas-media"}
   # Proton only forwards the one port its NAT-PMP lease holds. Without replyto, replies to it would
   # follow the default route out of WAN.
   - {network: proton, source: any, destination: qbittorrent, protocol: TCP/UDP, replyto: PROTON, description: "proton: the port forwarded to qBittorrent"}

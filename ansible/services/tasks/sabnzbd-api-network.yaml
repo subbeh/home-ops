@@ -1,0 +1,9 @@
+---
+# Docker network with no route out, so Prowlarr on the vpn Network reaches SABnzbd's API on the
+# same Host without a way around ProtonVPN. Its subnet is in sabnzbd.yaml's local ranges.
+- name: "{{ service.name }} | Create the sabnzbd-api Docker network"
+  community.docker.docker_network:
+    name: sabnzbd-api
+    internal: true
+    ipam_config:
+      - subnet: 172.30.80.0/24
