@@ -62,6 +62,12 @@ homepage:
             version: {{ hostvars[host].glances_version }}
             disk: /
         {% endfor %}
+    # The info widgets sit in a wrapping flex row, which leaves the Hosts' metrics ragged; a grid
+    # lines them up, the vps and Proxmox nodes first. The right-aligned box is empty and would take a cell.
+    - dest: "{{ services_data_dir }}/homepage/config/custom.css"
+      content: |
+        #widgets-wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 0.75rem; }
+        #information-widgets-right { display: none; }
     - dest: "{{ services_data_dir }}/homepage/config/bookmarks.yaml"
       content: "[]\n"
 
