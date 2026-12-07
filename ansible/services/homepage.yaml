@@ -75,12 +75,17 @@ homepage:
            | zip_longest([], fillvalue=networks.servers.addresses.opnsense)) }}
       labels:
         traefik.enable: "true"
-        traefik.http.routers.homepage.rule: "Host(`home.{{ services_domain }}`)"
+        # Also the bare home domain, which OPNsense's Unbound points here (playbooks/opnsense.yaml).
+        # The wildcard doesn't cover it, so the router asks the same DNS-01 resolver for its own cert;
+        # a router's tls replaces the entrypoint's, whose domains list only the wildcard.
+        traefik.http.routers.homepage.rule: "Host(`home.{{ services_domain }}`) || Host(`{{ home_domain }}`)"
+        traefik.http.routers.homepage.tls.certresolver: letsencrypt
+        traefik.http.routers.homepage.tls.domains[0].main: "{{ home_domain }}"
         traefik.http.services.homepage.loadbalancer.server.port: "3000"
       volumes:
         - "{{ services_data_dir }}/homepage/config:/app/config"
       env:
-        HOMEPAGE_ALLOWED_HOSTS: "home.{{ services_domain }}"
+        HOMEPAGE_ALLOWED_HOSTS: "home.{{ services_domain }},{{ home_domain }}"
 
   gatus:
     endpoints:
