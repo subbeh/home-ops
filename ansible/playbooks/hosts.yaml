@@ -76,7 +76,8 @@
     - name: Install Glances
       ansible.builtin.apt:
         # Its web server's libraries are Recommends, beside a compiler, matplotlib and scipy, so only those.
-        name: [glances, "{{ 'python3-bottle' if ansible_facts.distribution == 'Ubuntu' else 'python3-uvicorn' }}"]
+        # Glances 4 loads its UI templates even with --disable-webui, so it needs jinja2 too.
+        name: "{{ ['glances'] + (['python3-bottle'] if ansible_facts.distribution == 'Ubuntu' else ['python3-uvicorn', 'python3-jinja2']) }}"
         install_recommends: false
 
     # Replaces any packaged unit of the same name whole.
