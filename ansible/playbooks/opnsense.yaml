@@ -34,8 +34,8 @@
       # The home ingress: HAProxy answers every name and knows the routes. Under its own domain,
       # since a wildcard on home_domain would hide the names above.
       - {hostname: "*", domain: "{{ ingress_domain }}", value: "{{ networks.servers.addresses.opnsense }}"}
-    # The home ingress's routes: every Service with an `ingress:` port on a local Host.
-    _ingress_routes: "{{ hostvars | ingress_routes(groups['local'], services_configs, networks) }}"
+    # The home ingress's routes: every Service with an `ingress:` port on a local Host, and ingress_extra_routes.
+    _ingress_routes: "{{ hostvars | ingress_routes(groups['local'], services_configs, networks, ingress_extra_routes) }}"
     _certs: [opnsense.sbbh.cloud, "*.{{ ingress_domain }}"]
   tasks:
     # Private Services (<name>.private.yaml, gitignored) included.
@@ -568,7 +568,24 @@
             name: "{{ item.service }}"
             address: "{{ item.address }}"
             port: "{{ item.port }}"
+            ssl_enabled: "{{ item.https | default(false) }}"
+            ssl_verify_cert: "{{ not (item.https | default(false)) }}"
           loop: "{{ _ingress_routes }}"
+          loop_control:
+            label: "{{ item.service }}"
+          notify: Apply HAProxy
+
+        # While the backend's health check (a TCP connect) has the main server down, HAProxy sends
+        # every request to its backup.
+        - name: Add a backup server per route that has one
+          oxlorg.opnsense.haproxy_server:
+            name: "{{ item.service }}-backup"
+            address: "{{ item.backup }}"
+            port: "{{ item.port }}"
+            mode: backup
+            ssl_enabled: "{{ item.https | default(false) }}"
+            ssl_verify_cert: "{{ not (item.https | default(false)) }}"
+          loop: "{{ _ingress_routes | selectattr('backup', 'defined') }}"
           loop_control:
             label: "{{ item.service }}"
           notify: Apply HAProxy
@@ -576,7 +593,7 @@
         - name: Add a backend per route
           oxlorg.opnsense.haproxy_backend:
             name: "{{ item.service }}"
-            linked_servers: ["{{ item.service }}"]
+            linked_servers: "{{ [item.service] + ([item.service ~ '-backup'] if item.backup is defined else []) }}"
           loop: "{{ _ingress_routes }}"
           loop_control:
             label: "{{ item.service }}"

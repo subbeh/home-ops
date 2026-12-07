@@ -176,12 +176,13 @@ There's no rollback: OPNsense dropped the filter savepoint API. If a rule change
 
 HAProxy (os-haproxy) serves every home Service at `https://<service>.svc.sbbh.cloud` (`ingress_domain` in `group_vars/all/services.yaml`). The playbook builds it all from the inventory: every Service with an `ingress: {port: N}` key on a `local` Host gets a server, a backend and a line in one map file, plus a line per name in its `aliases`. The frontend listens on OPNsense's servers address `:443` only, so the WAN never sees it, and clients and the tailnet reach it through their pass rules. One Unbound override answers `*.svc.sbbh.cloud` with that address, and there's no public record. The `*.svc.sbbh.cloud` cert comes from the ACME client, like the UI's, and a renewal restarts HAProxy.
 
+- **Routes that aren't Services**: `ingress_extra_routes` in `group_vars/all/services.yaml` adds them, and Gatus checks them too. `pve` serves the Proxmox UI from pve-nuc, and from pve-nas only while pve-nuc's `:8006` fails the backend's health check, so a console session stays on one node. `https: true` makes HAProxy talk TLS to the nodes without verifying their self-signed certs.
 - **A new or moved Service**: Deploy it, run this playbook, and Deploy `gatus`, which checks every route over the tailnet.
 - **Dropped Services**: the map is rewritten, so the name stops routing on the next run, but the server and backend stay until deleted under Services → HAProxy.
 - **Private Services** (`ansible/services/<name>.private.yaml`, gitignored) exist only in the main checkout. The playbook refuses to run from a checkout that lacks one, since it would drop the route.
 - **Direct access**: a Service's published port also answers plain HTTP to clients and the tailnet, since their pass rules allow every Network. Blocking it needs a block rule ahead of those rules, which means giving every rule a sequence.
 - **Scheme**: the frontend sets `X-Forwarded-Proto: https` on every request, so a Service that builds absolute URLs from the request gets https ones through the ingress and follows the address it was reached on otherwise.
-- **Websockets**: HAProxy's defaults carry `timeout tunnel 1h`, so an idle upgraded connection stays open for an hour instead of being cut at the 30s client and server timeouts.
+- **Websockets**: HAProxy's defaults carry `timeout tunnel 1h`, so an idle upgraded connection, such as a Proxmox noVNC console, stays open for an hour instead of being cut at the 30s client and server timeouts.
 - **`--check`**: before os-haproxy is installed, the check skips HAProxy. Before its objects exist, the steps that link to them fail and are ignored.
 
 Moving the UI off `443` on a box that predates this: add `8443` to the `backdoor_ports` alias and Apply, set step 5.8's TCP port, then run the playbook, which drops `443` from the alias.

@@ -185,13 +185,15 @@ def gatus_endpoints(networks, devices):
             and devices.get(name, {}).get("monitor") is not False]
 
 
-def ingress_routes(hostvars, hosts, services_configs, networks):
+def ingress_routes(hostvars, hosts, services_configs, networks, extra=()):
     """A route per Service with an `ingress:` port assigned to one of hosts: the home ingress
     (HAProxy on OPNsense) forwards <service>.<ingress_domain>, and <alias>.<ingress_domain> for
     each of its `aliases`, to that port on the Host's servers address, and Gatus checks its
     `check` path (default the root) on the first name. `ingress.network` names the Network where
     the Service has an address of its own, used instead of the Host's. An assigned Service without
-    a file is skipped: a private one's is only in the main checkout."""
+    a file is skipped: a private one's is only in the main checkout. extra holds routes that aren't
+    Services, each with its service, address and port, and optionally check, names, a backup
+    address served only while address is down, and https to talk TLS to an unverified cert."""
     def address(name, host):
         network = services_configs[name]["ingress"].get("network")
         return networks[network]["addresses"][name] if network else networks["servers"]["addresses"][host]
@@ -203,6 +205,7 @@ def ingress_routes(hostvars, hosts, services_configs, networks):
               for host in hosts
               for name in hostvars[host].get("services") or []
               if "ingress" in (services_configs.get(name) or {})]
+    routes += [{"check": "", "names": [r["service"]], **r} for r in extra]
     names = [n for r in routes for n in r["names"]]
     if len(names) != len(set(names)):
         raise ValueError(f"ingress names routed twice (a Service on more than one Host, or a taken alias): "

@@ -16,6 +16,14 @@ services_private: [sts]
 # The home ingress, HAProxy on OPNsense (playbooks/opnsense.yaml), serves https://<service>.<ingress_domain>
 # for each Service with an `ingress:` port on a local Host.
 ingress_domain: svc.sbbh.cloud
+# Ingress routes that aren't Services (the ingress_routes filter's extra). The Proxmox UI: one node at
+# a time, so a console session never splits across them; its self-signed cert goes unverified.
+ingress_extra_routes:
+  - service: pve
+    address: "{{ networks.servers.addresses['pve-nuc'] }}"
+    backup: "{{ networks.servers.addresses['pve-nas'] }}"
+    port: 8006
+    https: true
 
 services_container_defaults:
   state: started

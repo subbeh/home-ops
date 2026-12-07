@@ -44,7 +44,7 @@ homepage:
       content: >-
         {{ hostvars | homepage_services(groups['all'], services_configs, homepage_routes, ingress_domain, services_private, [
              {'group': 'Infrastructure', 'name': 'Proxmox', 'icon': 'proxmox.png',
-              'href': 'https://pve-nuc.' ~ home_domain ~ ':8006',
+              'href': 'https://pve.' ~ ingress_domain,
               'widget': {'type': 'proxmox', 'url': 'https://' ~ networks.servers.addresses['pve-nuc'] ~ ':8006',
                          'username': bws_secrets.HOMEPAGE_PVE_TOKEN_ID, 'password': bws_secrets.HOMEPAGE_PVE_TOKEN_SECRET}},
              {'group': 'Infrastructure', 'name': 'OPNsense', 'icon': 'opnsense.png',

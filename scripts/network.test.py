@@ -147,6 +147,12 @@ class OpnsenseFilters(unittest.TestCase):
         with self.assertRaises(ValueError):
             network.ingress_routes(hostvars, ["svc", "bare"], configs, nets)
         del configs["web"]["ingress"]["aliases"]
+        extra = [{"service": "pve", "address": "10.0.20.2", "port": 8006, "backup": "10.0.20.3", "https": True}]
+        self.assertEqual(network.ingress_routes(hostvars, ["bare"], configs, nets, extra),
+                         [{"service": "pve", "address": "10.0.20.2", "port": 8006, "check": "", "names": ["pve"],
+                           "backup": "10.0.20.3", "https": True}])
+        with self.assertRaises(ValueError):  # a route that isn't a Service taking a Service's name
+            network.ingress_routes(hostvars, ["svc"], configs, nets, [{"service": "web", "address": "1.1.1.1", "port": 1}])
         hostvars["bare"] = {"services": ["web"]}
         nets["servers"]["addresses"]["bare"] = "10.0.20.13"
         with self.assertRaises(ValueError):
