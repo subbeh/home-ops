@@ -117,9 +117,9 @@ Keep `root` for the console. Every other way in uses a named user.
    | Translate Source IP | left empty (the default, interface address) |
    | Description         | `mgmt to the tailnet, for UniFi adoption`   |
 
-   Then add a second rule the same way, with Source `SERVERS net` and Description `servers to the tailnet, for backup heartbeats`.
+   Then add a second rule the same way, with Source `SERVERS net` and Description `servers to the tailnet, for backup heartbeats`, and a third with Source `CLIENTS net` and Description `clients to the tailnet, for devices without Tailscale`.
 
-   The rest of Translation keeps its defaults. The interface address rewrites the source of mgmt and servers traffic to OPNsense's own tailnet address, and maps the replies back. Automatic NAT only covers interfaces with a gateway, which leaves tailscale out. UniFi gear adopts through the VPS, and nas-svc, nas-media and nuc-svc push their backup heartbeats to Gatus on it; the VPS only sees OPNsense's tailnet address, which the tailnet policy lets in as a member device.
+   The rest of Translation keeps its defaults. The interface address rewrites the source of mgmt, servers and clients traffic to OPNsense's own tailnet address, and maps the replies back. Automatic NAT only covers interfaces with a gateway, which leaves tailscale out. UniFi gear adopts through the VPS, nas-svc, nas-media and nuc-svc push their backup heartbeats to Gatus on it, and devices on clients that can't run Tailscale (a managed laptop, an e-reader) reach the tailnet the same way; the tailnet only sees OPNsense's tailnet address, which the tailnet policy lets in as a member device, so every clients device gets a member's access.
 7. Firewall → Rules → TAILSCALE → Add, then Save and Apply changes:
 
    | Field                  | Value                   |

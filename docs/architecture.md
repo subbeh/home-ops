@@ -21,7 +21,7 @@ Services run on `vps` and, at home, on the Docker LXCs `nas-svc` and `nas-media`
 
 ## Network, DNS and TLS
 
-Everything is reachable only over the tailnet, and home Services also from the clients Network.
+Everything is reachable only over the tailnet, and also from the clients Network: home Services directly, and the tailnet through OPNsense, which masquerades clients onto its own tailnet address.
 
 - **Traefik** publishes `:80` and `:443` on the VPS's tailnet address only, and redirects HTTP to HTTPS. Containers opt in with the `traefik.enable` label. A Service's hostname defaults to `<container name>.<services_domain>`; a `traefik.http.routers.<name>.rule` label overrides it (opengym → `gym.`). Traefik's own dashboard is served at `traefik.<services_domain>`. Backends that serve only HTTPS with a self-signed cert (unifi) set `loadbalancer.server.scheme: https` and reference Traefik's `skip-verify@file` serversTransport, defined in its file-provider config.
 - **DNS**: every record lives in the `records` map in `terraform/cloudflare/records.auto.tfvars`, except the DNS-only wildcard `*.vps.sbbh.cloud` → the VPS's tailnet IP, which `terraform/cloudflare/main.tf` adds. The names resolve publicly, but the IP only connects from the tailnet.

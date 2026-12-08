@@ -27,6 +27,9 @@
       # Gatus on the VPS, for the backup heartbeats from the home Hosts (services/restic.yaml). The
       # public record points at the tailnet address too, but Unbound's rebind check drops it.
       - {hostname: status, domain: vps.sbbh.cloud, value: "{{ networks.tailnet.addresses.vps }}"}
+      # shortcut: other vps names don't resolve through Unbound, so devices on clients without
+      # Tailscale reach them only with another resolver; add a name here when one needs it. Not a
+      # `*` wildcard: Unbound makes that a redirect zone, which rejects the record above and stops.
       # The bare home domain is the homepage dashboard on the VPS (services/homepage.yaml). Here, not
       # in Cloudflare: the tailnet's split DNS sends this name to Unbound, whose rebind check would
       # drop a public record.
