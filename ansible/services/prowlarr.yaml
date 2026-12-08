@@ -28,7 +28,7 @@ prowlarr:
       group: "1000"
 
   containers:
-    - image: ghcr.io/home-operations/prowlarr:3.1.0.5799
+    - image: ghcr.io/home-operations/prowlarr:3.2.0.5840@sha256:736df3c558c88ead5bcb132e7325855c58434ff3254a9dbc514a3501788a7a3c
       user: "1000:1000"
       # Only vpn, as qbittorrent: on the default network too, its traffic could leave through the Host.
       network_mode: vpn
