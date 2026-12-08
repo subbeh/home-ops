@@ -36,7 +36,7 @@ local:
       # The Docker LXC on pve-nas, created by playbooks/pve.yaml. Proxmox templates ship root only.
       ansible_user: root
       ansible_host: "{{ networks.servers.addresses[inventory_hostname] }}"
-      services: [whoami, copyparty, restic]
+      services: [whoami, copyparty, booter, restic]
     nas-media:
       # The media apps' Docker LXC on pve-nas, created by playbooks/pve.yaml.
       ansible_user: root

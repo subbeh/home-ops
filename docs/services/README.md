@@ -9,6 +9,7 @@ Every Service defined in [`ansible/services/`](../../ansible/services/). Version
 | [audiobookshelf](../../ansible/services/audiobookshelf.yaml) | Audiobook server and player | nas-media | [audiobookshelf.svc.sbbh.cloud](https://audiobookshelf.svc.sbbh.cloud) |  |
 | [aven](../../ansible/services/aven.yaml) | Sync server for the Aven task manager, plus the MCP server hermes uses | vps | [aven.vps.sbbh.cloud](https://aven.vps.sbbh.cloud) |  |
 | [backrest](../../ansible/services/backrest.yaml) | Web UI to browse and restore the restic backups | vps | [backups.vps.sbbh.cloud](https://backups.vps.sbbh.cloud) |  |
+| [booter](../../ansible/services/booter.yaml) | PXE server that boots the k8s Hosts into Talos maintenance mode | nas-svc |  |  |
 | [calibre-web-automated](../../ansible/services/calibre-web-automated.yaml) | Ebook library that imports new books from its ingest folder | nas-media | [calibre-web-automated.svc.sbbh.cloud](https://calibre-web-automated.svc.sbbh.cloud) |  |
 | [copyparty](../../ansible/services/copyparty.yaml) | Web file manager for nas-svc's Service data and the media share | nas-svc | [copyparty.svc.sbbh.cloud](https://copyparty.svc.sbbh.cloud) |  |
 | [crawl4ai](../../ansible/services/crawl4ai.yaml) | Crawl4AI page reader that turns web pages into markdown for Hermes and Claude Code | nuc-svc | [crawl4ai.svc.sbbh.cloud](https://crawl4ai.svc.sbbh.cloud) |  |

@@ -1,0 +1,26 @@
+---
+# PXE-boots the k8s Hosts into Talos maintenance mode, so they install without USB sticks. See
+# https://github.com/siderolabs/booter
+#
+# How a machine boots: Kea on OPNsense still leases the address; booter's proxy DHCP (UDP 67 and
+# 4011) adds only the boot info for PXE clients, then serves iPXE over TFTP (UDP 69) and the
+# Talos kernel and initramfs over HTTP (50084), fetched from the Image Factory. Hence the host
+# network: the proxy answers broadcasts on the servers Network. It advertises nas-svc's
+# default-route address.
+#
+# Booting a k8s Host: set its 1G NIC to UEFI network boot after the disk, power it on, and it
+# comes up in maintenance mode; the machine config's installer image then decides what gets
+# installed. It stays running for reinstalls; with a disk-first boot order it is idle otherwise.
+#
+# shortcut: booter answers every PXE client on servers, not just the k8s Hosts (it has no MAC
+# allowlist), so a machine there whose disk boot fails lands in Talos maintenance mode, which
+# changes nothing until a config is applied. Upgrade when booter grows a filter.
+booter:
+  description: PXE server that boots the k8s Hosts into Talos maintenance mode
+
+  containers:
+    - image: ghcr.io/siderolabs/booter:v0.4.1
+      network_mode: host
+      command:
+        # renovate: datasource=github-releases depName=siderolabs/talos
+        - --talos-version=v1.14.7
