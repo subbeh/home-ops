@@ -81,6 +81,7 @@ networks:
       mousehole: 10.11.50.11
       prowlarr: 10.11.50.12
       shelfmark: 10.11.50.13
+      metube: 10.11.50.14
 
   backdoor:
     description: "opnsense:3 only, for a laptop when the trunk is broken: OPNsense UI and SSH only"

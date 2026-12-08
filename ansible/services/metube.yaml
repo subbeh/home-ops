@@ -1,13 +1,18 @@
 ---
 # Restored from the old setup's backup (pve-nas:/data/hdd0/backups/nvme/app_data/services/metube,
-# state and cookies only) by copying it into nas-svc's data dir before the first Deploy.
+# state and cookies only) by copying it into its data dir before the first Deploy. On the vpn Network,
+# so its downloads leave through ProtonVPN.
 # See https://github.com/alexta69/metube
 metube:
   description: yt-dlp web UI that downloads into the media share
 
-  # HAProxy on OPNsense forwards metube.<ingress_domain> to this port, which gluetun publishes.
+  # HAProxy on OPNsense forwards metube.<ingress_domain> to the container's own address.
   ingress:
     port: 8081
+    network: vpn
+
+  tasks:
+    pre: [vpn-network.yaml]
 
   files:
     - dest: "{{ services_data_dir }}/metube/state"
@@ -17,10 +22,15 @@ metube:
   containers:
     # The image's own healthcheck curls the UI every 30s.
     - image: ghcr.io/alexta69/metube:2026.11.24@sha256:c423654da5b9d29b02a8092713607b906d63d17fd7e0a2f52228218a0d3e2a7b
-      # Its traffic leaves through ProtonVPN: see gluetun.yaml.
-      network_mode: container:gluetun
+      # Only vpn, as prowlarr: on the default network too, its traffic could leave through the Host.
+      network_mode: vpn
+      networks:
+        - name: vpn
+          ipv4_address: "{{ networks.vpn.addresses.metube }}"
+      # Proton's, through the tunnel.
+      dns_servers: [10.2.0.1]
       volumes:
-        # pve-nas's /data/hdd1/media, through nas-svc's mp1. Downloads land as host uid 102000
+        # pve-nas's /data/hdd1/media, through nas-media's mp4. Downloads land as host uid 102000
         # (services_uid in the LXC); the folder is 0777.
         - "/data/media/various/misc/manual:/downloads"
         - "{{ services_data_dir }}/metube/cache:/cache"

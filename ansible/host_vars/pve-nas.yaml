@@ -52,8 +52,6 @@ pve_lxcs:
       # The iGPU's render node, for hardware video transcoding. Root-owned in the container, which
       # suits root containers; a Service lists it in its container's `devices` too.
       dev0: /dev/dri/renderD128
-      # For gluetun's tunnel.
-      dev1: /dev/net/tun
   # The media apps: downloads, audiobooks and ebooks.
   - hostname: nas-media
     vmid: 2032
@@ -70,6 +68,9 @@ pve_lxcs:
       mp1: /data/nvme/downloads,mp=/data/downloads,idmap=passthrough
       mp2: /data/nvme/media/books/audiobooks,mp=/data/audiobooks,idmap=passthrough
       mp3: /data/nvme/media/books/ebooks,mp=/data/ebooks,idmap=passthrough
+      # The media share, for metube's downloads. Shifted as on nas-svc's mp1, so files keep landing
+      # as host uid 102000.
+      mp4: /data/hdd1/media,mp=/data/media
       # On the vpn Network, without an address: the vpn Docker network's containers have their own
       # (services/tasks/vpn-network.yaml). Without ip=manual nothing brings it up. The fixed MAC makes
       # it read back the same, and the MTU is the WireGuard tunnel's on OPNsense.
