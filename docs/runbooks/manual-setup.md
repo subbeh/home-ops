@@ -120,6 +120,8 @@ Wireless book sync from calibre-web-automated's Kobo sync, without Kobo Stack. T
 
 Signing in to a Kobo account or a factory reset can rewrite `api_endpoint`: when sync stops, check it over USB first.
 
+The Kobo leaves the port out of its Host header, so Init hands it `oauth_host` and `reading_services_host` on port 80 ([upstream issue](https://github.com/crocodilestick/Calibre-Web-Automated/issues/1670)). Sync works until the token CWA issued expires, an hour later, then shows "Sync Failed" after Init with no library sync in CWA's log. calibre-web-automated therefore also publishes port 80 on nas-media; keep it until that issue is fixed.
+
 ## Moving from the archive
 
 One-offs done when `v2` replaced the Kubernetes repo; listed so nothing is left behind.

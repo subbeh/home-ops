@@ -23,6 +23,10 @@ calibre-web-automated:
     - image: ghcr.io/crocodilestick/calibre-web-automated:v4.0.8
       ports:
         - "8083:8083"
+        # The Kobo leaves the port out of its Host header, so Kobo sync's Init hands it an oauth_host
+        # on port 80 and sync fails once its token expires. shortcut: publishes port 80 for the Kobo
+        # alone, drop it once https://github.com/crocodilestick/Calibre-Web-Automated/issues/1670 is fixed.
+        - "80:8083"
       volumes:
         - "{{ services_data_dir }}/calibre-web-automated/config:/config"
         # pve-nas's /data/nvme/media/books/ebooks, at the path its settings use.
