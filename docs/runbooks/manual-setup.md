@@ -2,6 +2,7 @@
 covers:
   - ansible/services/semaphore.yaml
   - ansible/services/homepage.yaml
+  - ansible/services/calibre-web-automated.yaml
   - terraform/tfe-admin/main.tf
   - terraform/tailscale/main.tf
   - .github/workflows/deploy.yaml
@@ -97,6 +98,17 @@ Keys for the dashboard's widgets, read on homepage's Deploy. The Proxmox and OPN
 - [ ] Audiobookshelf: Settings → Users → an admin → API token → `AUDIOBOOKSHELF_API_KEY`.
 - [ ] calibre-web-automated: Admin → Add new user `homepage`, with no rights beyond reading → its password in `HOMEPAGE_CWA_PASSWORD`.
 - [ ] Run `ansible/playbooks/hosts.yaml` (laptop, `--check --diff` first) so every Host serves Glances, then Deploy homepage.
+
+## Kobo
+
+Wireless book sync from calibre-web-automated's Kobo sync, without Kobo Stack. The Kobo uses nas-media's IP and published port, because `svc.sbbh.cloud` names don't resolve for a device without Tailscale. On main it gets there through gl-router-home (above). [Upstream wiki](https://github.com/crocodilestick/Calibre-Web-Automated/wiki/Kobo-Integration-&-Sync).
+
+- [x] Open calibre-web-automated at `http://10.11.20.32:8083`, so the generated URL uses that address. Admin → Basic Configuration → enable Kobo sync, Server External Port `8083`, and leave **Proxy unknown requests to Kobo Store** off (the Kobo can hang at "Checking for updates" with it on).
+- [x] User Settings → Generate Kobo Auth URL.
+- [x] Kobo over USB: in `.kobo/Kobo/Kobo eReader.conf`, under `[OneStoreServices]`, set `api_endpoint=` to that URL. Leave `reading_services_host` alone (changing it broke sync on a Clara BW). Eject and restart.
+- [x] From the Kobo's browser, `http://10.11.20.32:8083/kobo/<token>/v1/initialization` returns JSON. Then Sync.
+
+Signing in to a Kobo account or a factory reset can rewrite `api_endpoint`: when sync stops, check it over USB first.
 
 ## Moving from the archive
 
