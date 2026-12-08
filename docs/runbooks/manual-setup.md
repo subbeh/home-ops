@@ -48,6 +48,16 @@ Lets a device on main reach the tailnet without running Tailscale itself: the ro
 - [x] Admin console → Machines → gl-router-home → ⋯ → Disable key expiry, or the router and every device behind it drop off the tailnet when the node key expires.
 - [x] Syncthing on such a device: the VPS device's Addresses are `tcp://<vps tailnet IP>:22000, dynamic`, with the IP from `networks.tailnet.addresses.vps` in `ansible/group_vars/all/network.yaml`. The VPS can't dial back through the router, so the device always connects out. MagicDNS names don't resolve there; use the `sbbh.cloud` names or tailnet IPs.
 
+## gl-router-travel
+
+A GL-MT3000 travel router that puts its Wi-Fi clients (ST-Travel, ST-Travel-5G) on the tailnet anywhere, so the Kobo reaches calibre-web-automated away from home. It joins any Wi-Fi in Repeater mode and masquerades its clients onto its own tailnet address; its routes table picks up OPNsense's `10.11.0.0/16` subnet route, so they reach Hosts by their `10.11.x.x` IPs. Its LAN is `192.168.111.0/24`, clear of the tailnet's subnet routes.
+
+- [x] Firmware v4.9 or newer, for the IP Masquerading toggle.
+- [x] GL.iNet UI → Applications → Tailscale: log in, turn on IP Masquerading. Don't run another VPN client (WireGuard, OpenVPN) alongside it. Rename the node to `gl-router-travel` and disable its key expiry in the admin console.
+- [x] Make the masquerading stick: the toggle alone doesn't. On a Tailscale off/on, `gl_tailscale` sets the zone's masq while `/etc/firewall.tailscale.sh` is still recreating the zone in the background, so the zone comes back without it. Install the same rule as gl-router-home (above): `/etc/firewall.tailscale_masq`, its `uci` include with `reload=1`, and its `/etc/sysupgrade.conf` entry.
+
+  Check: with the client's own Tailscale off, a client on its Wi-Fi gets 200 from `http://10.11.20.32:8083/login`, after a Tailscale off/on in the UI and after a reboot.
+
 ## Semaphore
 
 After `just ansible::playbook services --tags semaphore`, at `https://semaphore.vps.sbbh.cloud` (login `admin`, `SEMAPHORE_ADMIN_PASSWORD`). The same steps are at the top of `ansible/services/semaphore.yaml`.
@@ -101,7 +111,7 @@ Keys for the dashboard's widgets, read on homepage's Deploy. The Proxmox and OPN
 
 ## Kobo
 
-Wireless book sync from calibre-web-automated's Kobo sync, without Kobo Stack. The Kobo uses nas-media's IP and published port, because `svc.sbbh.cloud` names don't resolve for a device without Tailscale. On main it gets there through gl-router-home (above). [Upstream wiki](https://github.com/crocodilestick/Calibre-Web-Automated/wiki/Kobo-Integration-&-Sync).
+Wireless book sync from calibre-web-automated's Kobo sync, without Kobo Stack. The Kobo uses nas-media's IP and published port, because `svc.sbbh.cloud` names don't resolve for a device without Tailscale. On main it reaches nas-media through gl-router-home, away from home through gl-router-travel (both above). [Upstream wiki](https://github.com/crocodilestick/Calibre-Web-Automated/wiki/Kobo-Integration-&-Sync).
 
 - [x] Open calibre-web-automated at `http://10.11.20.32:8083`, so the generated URL uses that address. Admin → Basic Configuration → enable Kobo sync, Server External Port `8083`, and leave **Proxy unknown requests to Kobo Store** off (the Kobo can hang at "Checking for updates" with it on).
 - [x] User Settings → Generate Kobo Auth URL.
