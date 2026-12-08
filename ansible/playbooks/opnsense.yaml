@@ -244,10 +244,19 @@
         label: "{{ item.network }}"
 
     # The ProtonVPN tunnel for the vpn Network (proton in host_vars). OPNsense stores the public key
-    # next to the private one, so derive it.
+    # next to the private one, so derive it. `wg pubkey` in Python, with the cryptography package
+    # ansible-core depends on, so the controller needs no wireguard-tools.
     - name: Derive the tunnel's public key
       ansible.builtin.command:
-        cmd: wg pubkey
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - -c
+          - |-
+            import base64, sys
+            from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+            from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+            key = X25519PrivateKey.from_private_bytes(base64.b64decode(sys.stdin.read().strip()))
+            print(base64.b64encode(key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).decode())
         stdin: "{{ bws_secrets.PROTONVPN_PF_WIREGUARD_PRIVATE_KEY }}"
       register: _proton_public_key
       changed_when: false

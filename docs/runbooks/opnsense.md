@@ -199,7 +199,7 @@ The playbook adds the tunnel, its interface and gateway, and these:
 
 By hand, before the first run:
 
-1. Add the Proton key to Secrets Manager as `PROTONVPN_PF_WIREGUARD_PRIVATE_KEY`. The laptop needs `wg` (wireguard-tools), which derives the public key.
+1. Add the Proton key to Secrets Manager as `PROTONVPN_PF_WIREGUARD_PRIVATE_KEY`. The playbook derives the public key itself.
 2. In the UniFi Network Application, add a VLAN-only network `vpn` with the VLAN ID from `network.yaml`, and tag it on the unifi-switch Ports that list it in `devices.yaml`.
 
 To test the kill switch, turn the `proton` instance off under VPN → WireGuard, and check that a container on vpn can't reach the internet. Turn it back on after.

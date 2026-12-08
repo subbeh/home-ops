@@ -24,6 +24,8 @@ local:
       ansible_host: opnsense.sbbh.cloud
       # Configured through its API from the controller, never over SSH.
       ansible_connection: local
+      # Ansible's own Python, which mise gives httpx; discovery would pick a system one without it.
+      ansible_python_interpreter: "{{ ansible_playbook_python }}"
     pve-nuc:
       # Its servers address in group_vars/all/network.yaml.
       ansible_host: "{{ networks.servers.addresses[inventory_hostname] }}"
