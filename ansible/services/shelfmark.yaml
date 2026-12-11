@@ -27,7 +27,7 @@ shelfmark:
       group: "1000"
 
   containers:
-    - image: ghcr.io/calibrain/shelfmark:v1.8.0
+    - image: ghcr.io/calibrain/shelfmark:v1.8.0@sha256:651adb415c529b5e0764522a28fcae0f1a4f41c1ae3ef7df1052a97b9762a733
       # Only vpn, as qbittorrent: on the default network too, its traffic could leave through the Host.
       network_mode: vpn
       networks:
