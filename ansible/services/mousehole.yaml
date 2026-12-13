@@ -29,7 +29,7 @@ mousehole:
       group: "0"
 
   containers:
-    - image: tmmrtn/mousehole:0.6.0
+    - image: tmmrtn/mousehole:0.6.0@sha256:d0f25e13d63b4fff3319c0ed53f9d5390b4f7d0a693356bee385dfb377b6709d
       # Only vpn, as qbittorrent: on the default network too, its traffic could leave through the Host.
       network_mode: vpn
       networks:
