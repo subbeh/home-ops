@@ -47,6 +47,9 @@
         cmd: "{{ fix_command }}"
         executable: /bin/bash
       delegate_to: "{{ fix_host }}"
+      # inventory.yml looks a home Host's address up by inventory_hostname, which is localhost here.
+      vars:
+        ansible_host: "{{ hostvars[fix_host].ansible_host }}"
       become: true
       async: 1800
       poll: 5
