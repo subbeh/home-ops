@@ -30,8 +30,10 @@ setup:
 docs:
     ansible-playbook {{ justfile_directory() }}/ansible/playbooks/docs.yaml
     # Not in the playbook: the PR check runs it without d2 and compares only the .d2 sources,
-    # since a d2 Version Bump changes the SVG bytes.
+    # since a d2 Version Bump changes the SVG bytes. For the same reason only a changed .d2 is rendered.
+    # shortcut: a d2 Version Bump's styling shows up only once a diagram changes; to re-render all, delete the SVGs first.
     for f in {{ justfile_directory() }}/docs/diagrams/*.d2; do
+      if [[ -f "${f%.d2}.svg" ]] && git diff --quiet HEAD -- "$f"; then continue; fi
       d2 --omit-version "$f" "${f%.d2}.svg" 2>/dev/null || d2 --omit-version "$f" "${f%.d2}.svg"
     done
 
