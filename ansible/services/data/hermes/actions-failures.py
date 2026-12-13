@@ -5,9 +5,11 @@ its failed jobs, so the agent diagnoses it in one model call. The last line is t
 {"wakeAgent": false} when nothing new failed, so a quiet tick makes no model call.
 """
 
+import http.client
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -15,6 +17,9 @@ from pathlib import Path
 REPO = "subbeh/home-ops"
 FAILED = {"failure", "timed_out", "startup_failure"}
 TAIL = 60
+TRIES = 3
+# A cut or stalled response; an HTTPError status is none of these, so it isn't retried.
+TRANSIENT = (http.client.HTTPException, ConnectionError, TimeoutError)
 # Run keys already seen, next to this script in the Profile's scripts dir.
 SEEN = Path(__file__).with_suffix(".seen.json")
 
@@ -23,8 +28,14 @@ def get(path):
     req = urllib.request.Request(f"https://api.github.com/repos/{REPO}{path}")
     # Unredirected: the logs endpoint redirects to blob storage, which must not get the token.
     req.add_unredirected_header("Authorization", f"Bearer {os.environ['GITHUB_ACTIONS_TOKEN']}")
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return resp.read().decode("utf-8", "replace")
+    for attempt in range(1, TRIES + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return resp.read().decode("utf-8", "replace")
+        except TRANSIENT:
+            if attempt == TRIES:
+                raise
+            time.sleep(attempt)
 
 
 def failed_runs():
@@ -61,7 +72,7 @@ def report(run):
 def main():
     try:
         runs = failed_runs()
-    except OSError as e:
+    except (OSError, http.client.HTTPException) as e:
         if isinstance(e, urllib.error.HTTPError) and e.code < 500:
             raise  # a bad or expired token: fail the job, so Hermes delivers the error
         print('{"wakeAgent": false}')  # GitHub is down: the next tick catches up
