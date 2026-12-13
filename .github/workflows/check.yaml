@@ -19,7 +19,7 @@ jobs:
       # Same version as the laptop, from the mise pin.
       - name: Install Ansible
         run: |
-          pipx install "ansible-core==$(sed -nE 's/^"pipx:ansible-core" = "(.+)"$/\1/p' .mise/config.toml)"
+          pipx install "ansible-core==$(sed -nE 's/^"pipx:ansible-core" = .*"([0-9.]+)".*/\1/p' .mise/config.toml)"
           ansible-galaxy collection install -r requirements.yml
 
       - name: Syntax check playbooks
