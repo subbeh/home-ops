@@ -53,10 +53,24 @@ Lets a device on main reach the tailnet without running Tailscale itself: the ro
 A GL-MT3000 travel router that puts its Wi-Fi clients (ST-Travel, ST-Travel-5G) on the tailnet anywhere, so the Kobo reaches calibre-web-automated away from home. It joins any Wi-Fi in Repeater mode and masquerades its clients onto its own tailnet address; its routes table picks up OPNsense's `10.11.0.0/16` subnet route, so they reach Hosts by their `10.11.x.x` IPs. Its LAN is `192.168.111.0/24`, clear of the tailnet's subnet routes.
 
 - [x] Firmware v4.9 or newer, for the IP Masquerading toggle.
-- [x] GL.iNet UI → Applications → Tailscale: log in, turn on IP Masquerading. Don't run another VPN client (WireGuard, OpenVPN) alongside it. Rename the node to `gl-router-travel` and disable its key expiry in the admin console.
+- [x] GL.iNet UI → Applications → Tailscale: log in, turn on IP Masquerading. A ProtonVPN WireGuard client with its kill switch on runs alongside it: tailnet routes go through Tailscale, the clients' other traffic through ProtonVPN. Rename the node to `gl-router-travel` and disable its key expiry in the admin console.
 - [x] Make the masquerading stick: the toggle alone doesn't. On a Tailscale off/on, `gl_tailscale` sets the zone's masq while `/etc/firewall.tailscale.sh` is still recreating the zone in the background, so the zone comes back without it. Install the same rule as gl-router-home (above): `/etc/firewall.tailscale_masq`, its `uci` include with `reload=1`, and its `/etc/sysupgrade.conf` entry.
 
   Check: with the client's own Tailscale off, a client on its Wi-Fi gets 200 from `http://10.11.20.32:8083/login`, after a Tailscale off/on in the UI and after a reboot.
+- [x] Turn Tailscale back on at boot. On a Wi-Fi with a login page, the GL.iNet UI's **Login Mode for Public Hotspots** turns off Tailscale, its masquerading, AdGuard Home and custom DNS until the login is done, but keeps the old settings only in memory: a reboot or power cut in that mode leaves them off for good, and the Kobo says there is no internet access. In `/etc/rc.local` (kept on a firmware upgrade), before `exit 0`:
+
+  ```sh
+  if [ "$(uci -q get tailscale.settings.enabled)" != 1 ]; then
+      uci set tailscale.settings.enabled=1
+      uci set tailscale.settings.masq=1
+      uci commit tailscale
+      /usr/bin/gl_tailscale restart &
+  fi
+  ```
+
+  Turning Tailscale off in the UI therefore lasts only until the next reboot. AdGuard Home and custom DNS aren't restored; turn those back on in the UI.
+
+  Check: `uci set tailscale.settings.enabled=0`, `uci commit tailscale` and reboot; the router comes back online in `tailscale status`.
 
 ## Semaphore
 
