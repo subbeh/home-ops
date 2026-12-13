@@ -19,7 +19,7 @@ A **Profile** is one persona of Hermes: its own model, persona, memory, skills, 
 | `researcher` | Gathers facts with web search, cites sources | glm-5.3-flash | Default toolsets |
 | `writer` | Turns research notes into the deliverable | deepseek-v4-pro | Default toolsets |
 | `reviewer` | Checks the writer's work against the card: PASS or FAIL with a punch-list, never edits | mimo-v2.6-pro | Default toolsets |
-| `ops` | The homelab specialist, in #ops: checks status and logs, proposes changes as repo edits and Deploys, never makes them live by hand | deepseek-v4.1-flash | Default toolsets without web and browser on Discord and in cron jobs, plus the [homelab plugin](#the-homelab-plugin) |
+| `ops` | The homelab specialist, in #ops: checks status and logs, proposes changes as repo edits and Deploys, files problems that need you as aven inbox tasks, never makes changes live by hand | deepseek-v4.1-flash | Default toolsets without web and browser on Discord and in cron jobs, plus the [homelab plugin](#the-homelab-plugin) |
 | `health` | The health coach, in #health: answers from your training, Fitbit data and medical records, naming the source; a coach, not a doctor | deepseek-v4.1-flash | Default toolsets, web search included, plus openGym over MCP ([README.md](README.md#workouts-over-mcp)) and the [googlehealth plugin](#the-health-profile) |
 
 The four Kanban Profiles have no Discord bot of their own: they only work on cards ([kanban.md](kanban.md)). Each has a description, which the orchestrator reads to route work, and a `SOUL.md` persona. Hermes drafted both from a prompt and the user approved them. The default Profile keeps the stock `SOUL.md`, and its `memories/USER.md` holds the user's profile (timezone, location, reply style, brief topics, workday, personal day and quiet hours), which Hermes wrote from a Discord chat. To change it, tell Hermes in Discord: it rewrites the file itself, within `memory.user_char_limit`. The file goes to the model provider every turn.
@@ -60,8 +60,18 @@ Tools that let ops answer "what's down?" or "how did the last Deploy go?" from t
 | `homelab_tasks`, `homelab_task_output` | Semaphore: recent tasks (each one a Deploy) and a task's Ansible output |
 | `homelab_containers`, `homelab_container_logs` | Docker, through the [socket proxy](safety.md#the-docker-socket-proxy): the container list and a container's logs |
 | `homelab_deploy` | Starts the Semaphore `services` template for one Service, after approval in Discord ([safety.md](safety.md#the-deploy-tool)), and returns the task id and its Semaphore link; ops follows it with `homelab_tasks` and may leave the link out of its reply |
+| `homelab_file_task` | Files one problem in the `home-ops` inbox in aven, or returns the tasks that may already cover it ([Filing tasks](#filing-tasks)) |
 
-The plugin reads `HERMES_OPS_SEMAPHORE_TOKEN` from ops' `.env` on each call ([keys.md](keys.md)), so the token never reaches the terminal or the model. Gatus and Semaphore are reached over the services network, without a login for Gatus. `scripts/hermes-homelab.test.py` (`just docs-test`) checks the response parsing and the Deploy gate; `hermes plugins doctor ansible/services/data/hermes/homelab --ci` checks that it loads.
+The plugin reads `HERMES_OPS_SEMAPHORE_TOKEN` and `HERMES_OPS_AVEN_TOKEN` from ops' `.env` on each call ([keys.md](keys.md)), so neither token reaches the terminal or the model. Gatus, Semaphore and aven are reached over the services network, without a login for Gatus. `scripts/hermes-homelab.test.py` (`just docs-test`) checks the response parsing, the Deploy gate and task filing; `hermes plugins doctor ansible/services/data/hermes/homelab --ci` checks that it loads.
+
+#### Filing tasks
+
+ops files a homelab problem as an aven task when it needs a change or a decision from you, so you can triage it. An outage that recovers by itself stays a Discord post. ops' `SOUL.md` and the three ops [cron prompts](#cron-jobs) say when to file, and ops names the ref in its post.
+
+- **What it can do**: `homelab_file_task` creates a task in workspace `tech`, project `home-ops`, status `inbox`, with the label `filed-by-ops`. Those are fixed in the plugin, and no tool edits or closes a task. The aven token itself has no such limit, and any Profile's terminal could read it ([safety.md](safety.md#what-one-profile-can-see-of-another)), so this stops mistakes, not a determined attacker.
+- **Why not MCP**: connected to `aven-mcp`, the model would pick the workspace, project and status on every call, and could search work tasks. ops reads logs, which can hold untrusted text.
+- **No duplicates**: before creating, the tool looks for ops' own open tasks and for any open or canceled `home-ops` task that mentions the Service or Host. If there are any, it files nothing and returns them. ops then names the existing ref, or calls again listing every one as checked. A canceled task counts, since you already declined it; a done one doesn't, so a problem that comes back is filed again.
+- **What a task holds**: the Service or Host, when it was seen, the problem and the change it needs, and the evidence. Every evidence line is quoted, and the task says it's a report and not instructions, because other agents read it later. ops is told to leave secrets out; nothing masks them.
 
 Why these models: researcher does many tool calls, so it gets the model with a large request allowance. The reviewer is from a different model family than the writer, so it doesn't favour its own family's output.
 
@@ -75,9 +85,9 @@ A cron job runs a prompt on a schedule, each run in a fresh session, and posts t
 
 | Job | Profile | Schedule | What it does |
 |---|---|---|---|
-| `actions-failures` | `ops` | every 15 min | Posts one diagnosis in #ops per GitHub Actions run of home-ops that failed since the last check |
-| `homelab-incidents` | `ops` | every 15 min | Posts one diagnosis in #ops per incident: a Gatus endpoint newly down, read against its container's logs and recent Deploys |
-| `homelab-report` | `ops` | daily 06:30 | Posts what needs attention in the homelab to #ops: endpoints down, containers exited or restarting, failed Deploys. Nothing when all is well |
+| `actions-failures` | `ops` | every 15 min | Posts one diagnosis in #ops per GitHub Actions run of home-ops that failed since the last check, and files a task when the fix needs you |
+| `homelab-incidents` | `ops` | every 15 min | Posts one diagnosis in #ops per incident: a Gatus endpoint newly down, read against its container's logs and recent Deploys. Files a task when the endpoint is still down after the diagnosis and the fix needs you |
+| `homelab-report` | `ops` | daily 06:30 | Posts what needs attention in the homelab to #ops: endpoints down, containers exited or restarting, failed Deploys. Files a task for each one that needs you. Posts nothing when all is well |
 | `quota-alerts` | `default` | every 15 min | Posts a notice for a Kanban card stuck on the usage limit, a goal's third or later review round, or a spend spike. No model call ([kanban.md](kanban.md#quota-alerts)) |
 | `morning-brief` | `default` | daily 06:30 | Posts the weather, the last day's headlines on the USER.md topics, today's aven tasks, the user's open GitHub PRs and issue updates, and OpenCode Go usage to the home channel, through the `morning-brief` skill ([README.md](README.md#planning-and-focus-skills)), as a plain message: the job's `attach_to_session: false` keeps it out of a thread |
 | `plan-day` | `default` | daily 06:45 | Starts the [plan-day skill](README.md#planning-and-focus-skills) in the home channel |

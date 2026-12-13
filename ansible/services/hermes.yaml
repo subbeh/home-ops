@@ -74,7 +74,9 @@
 #      "The script output lists GitHub Actions runs of subbeh/home-ops that failed since the last
 #      check, each with the log tail of its failed jobs. For each run, reply with its workflow,
 #      branch and link, the failing step, the likely cause quoting the decisive log line, and the
-#      fix to try. Diagnose only; change nothing."
+#      fix to try. If the fix needs a change or a decision from the user, file it with
+#      homelab_file_task, target home-ops, and give the ref. A failure that a re-run fixes gets no
+#      task. Apart from that task, change nothing."
 #  11. Focus skills plan-day, start-task and wrap-up, default Profile only
 #      (docs/services/hermes/README.md): drafted by Hermes, approved by the user, in
 #      /opt/data/skills/productivity/<name>/SKILL.md. Edit them there, then `/reload-skills` in
@@ -134,13 +136,17 @@
 #      homelab_containers, read its logs with homelab_container_logs, and check recent Deploys with
 #      homelab_tasks (and homelab_task_output for one that touched it or failed). Reply with the
 #      endpoint, its container's state, the likely cause quoting the decisive log line, and the fix
-#      to try. Diagnose only; change nothing and start no Deploy." Then `hermes -p ops cron create
+#      to try. Before you reply, read homelab_status again: if the endpoint is still down and the fix
+#      needs a change or a decision from the user, file it with homelab_file_task and give the ref. If
+#      it recovered, or will recover by itself, file nothing. Apart from that task, change nothing and
+#      start no Deploy." Then `hermes -p ops cron create
 #      "30 6 * * *" "<prompt>" --name homelab-report --deliver discord:1567034921732808805`
 #      (the container's TZ is local), with the prompt: "Morning homelab check. Read
 #      homelab_status, homelab_containers and homelab_tasks with limit 20. If every endpoint is up,
 #      no container has exited or keeps restarting, and no Deploy in the last 24 hours failed, reply
 #      with exactly [SILENT]. Otherwise list only what needs attention, one line each: what, since
-#      when, and the likely cause. Change nothing."
+#      when, and the likely cause. File each one that needs a change or a decision from the user with
+#      homelab_file_task and put the ref on its line. Apart from those tasks, change nothing."
 #  19. Vault notes, default Profile (docs/services/hermes/vault.md#hermess-own-notes): the vault's
 #      SCHEMA.md (user-approved) is the contract, and the vault-notes skill, written beside the
 #      focus skills, keeps daily/, weekly/, now.md and watching.md. `hermes cron create "15 0 * * *"
@@ -191,6 +197,12 @@
 #      /opt/data/skills/productivity/moto-trip-planning/, then `/reload-skills` in Discord.
 #      shortcut: a hand copy doesn't follow edits in its repo, copy it again after each change;
 #      switch to `hermes skills install` from GitHub once that repo is pushed.
+#  23. Filing tasks, ops Profile only (docs/services/hermes/profiles.md#filing-tasks): the homelab
+#      plugin's homelab_file_task finds ops' earlier tasks by label, and aven refuses an unknown one,
+#      so first `aven --workspace tech label create filed-by-ops` on a synced device. Remove
+#      `mcp_servers.aven`, cloned from default, from ops' config.yaml: with a token it would give ops
+#      every aven tool. ops' SOUL.md (user-approved) says when to file, and so do the prompts in
+#      steps 10 and 18.
 #
 # A Deploy kills running Kanban workers; the fixed hostname below lets their cards requeue
 # (docs/services/hermes/kanban.md). Deploy from main only, after `hermes kanban list`.
@@ -246,6 +258,10 @@ hermes:
       # The aven-mcp container's bearer token (aven.yaml), read by config.yaml's mcp_servers.aven header.
       aven:
         AVEN_MCP_TOKEN: "{{ bws_secrets.AVEN_MCP_TOKEN }}"
+      # The same token for ops' homelab_file_task, under a name no mcp_servers.aven entry reads (setup
+      # step 23): the plugin fixes the workspace, project and status that the token doesn't limit.
+      aven-inbox:
+        HERMES_OPS_AVEN_TOKEN: "{{ bws_secrets.AVEN_MCP_TOKEN }}"
       # A scoped openGym token that writes only Workouts and Plans & routines (setup step 20), read by config.yaml's mcp_servers.opengym header.
       opengym:
         OPENGYM_MCP_TOKEN: "{{ bws_secrets.HERMES_OPENGYM_MCP_TOKEN }}"
@@ -284,7 +300,7 @@ hermes:
       researcher: [model, web, vault]
       writer: [model, web, vault]
       reviewer: [model, web, vault]
-      ops: [model, semaphore, github]
+      ops: [model, semaphore, github, aven-inbox]
       # coachlog, not vault: the file tools write only /vault/health/coach, so the records in /vault/health stay as filed.
       health: [model, web, opengym, googlehealth, coachlog]
 

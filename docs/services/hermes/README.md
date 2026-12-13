@@ -35,7 +35,7 @@ covers:
 - **Dashboard**: Hermes's web UI for sessions, config and logs, at <https://hermes.vps.sbbh.cloud> behind basic auth.
 - **Plugins**: installed into the data dir, so they survive a container recreate. hermes-memory-wiki adds long-term notes, langfuse sends traces to Langfuse Cloud, and advanced-delegation picks the model for subagents ([profiles.md](profiles.md#models-and-costs)). The ops Profile also gets the homelab plugin, and the health Profile the googlehealth plugin, both in this repo ([profiles.md](profiles.md#the-homelab-plugin), [profiles.md](profiles.md#the-health-profile)).
 - **Socket proxy**: the separate `docker-socket-proxy` Service lets Hermes list containers and read their logs, and nothing else. See [safety.md](safety.md).
-- **Tasks**: the default Profile reads and changes your aven tasks over MCP. See [Tasks over MCP](#tasks-over-mcp).
+- **Tasks**: the default Profile reads and changes your aven tasks over MCP. See [Tasks over MCP](#tasks-over-mcp). The ops Profile only files homelab problems in the `home-ops` inbox. See [Filing tasks](profiles.md#filing-tasks).
 - **Workouts**: the default and health Profiles read your openGym workouts, routines and weigh-ins, log workouts and write routines, over MCP. See [Workouts over MCP](#workouts-over-mcp).
 - **Vault**: a folder of markdown notes, synced with the laptop and mounted at `/vault`, where default and the Kanban Profiles keep their notes and the health Profile reads your records in `health/` and keeps its coach log in `health/coach/`, with an hourly git history. See [vault.md](vault.md).
 - **Web**: web search goes to the `searxng` Service, and page reads go to the `crawl4ai` Service on nuc-svc. See [Web search and page reads](#web-search-and-page-reads).
@@ -60,7 +60,7 @@ The default Profile manages aven tasks through the `aven-mcp` container, which r
 
 - **A device of its own**: `aven-mcp` runs `aven mcp --http --sync`, a synced aven device with its own database, so tasks Hermes creates show up on your other devices, and yours reach Hermes within the 30-second sync interval. The sync server alone can't serve MCP: it only relays encrypted changes and can't read a task.
 - **Connection**: Hermes reaches `http://aven-mcp:3747/mcp` over the services network. No port is published. Hermes's `config.yaml` sends `Authorization: Bearer ${AVEN_MCP_TOKEN}`, and Hermes fills that in from the Profile's `.env` (the `aven` Key set in [keys.md](keys.md)).
-- **Scope**: Hermes should use only the `default` aven workspace, but aven can't enforce that: the token gives full access to every workspace, with no read-only mode, and the vps device stores all of them, work included. So the limit is soft: the server defaults to `default`, Hermes isn't given the `list_workspaces` tool, and its memory holds the rule. Only the default Profile gets the token.
+- **Scope**: Hermes should use only the `default` aven workspace, but aven can't enforce that: the token gives full access to every workspace, with no read-only mode, and the vps device stores all of them, work included. So the limit is soft: the server defaults to `default`, Hermes isn't given the `list_workspaces` tool, and its memory holds the rule. Of the other Profiles only ops gets the token, for one tool that can only file inbox tasks in `home-ops` ([profiles.md](profiles.md#filing-tasks)).
 
 The join and config steps are in `aven.yaml`'s header.
 
