@@ -19,12 +19,12 @@ A **Profile** is one persona of Hermes: its own model, persona, memory, skills, 
 | `researcher` | Gathers facts with web search, cites sources | glm-5.3-flash | Default toolsets |
 | `writer` | Turns research notes into the deliverable | deepseek-v4-pro | Default toolsets |
 | `reviewer` | Checks the writer's work against the card: PASS or FAIL with a punch-list, never edits | mimo-v2.6-pro | Default toolsets |
-| `ops` | The homelab specialist, in #ops: checks status and logs, proposes changes as repo edits and Deploys, files problems that need you as aven inbox tasks, never makes changes live by hand | deepseek-v4.1-flash | Default toolsets without web and browser on Discord and in cron jobs, plus the [homelab plugin](#the-homelab-plugin) |
+| `ops` | The homelab specialist, in #ops: checks status and logs, fixes live Hosts and Services after your approval, proposes lasting changes as repo edits and Deploys, files problems that need you as aven inbox tasks | deepseek-v4.1-flash | Default toolsets without web and browser on Discord and in cron jobs, plus the [homelab plugin](#the-homelab-plugin) |
 | `health` | The health coach, in #health: answers from your training, Fitbit data and medical records, naming the source; a coach, not a doctor | deepseek-v4.1-flash | Default toolsets, web search included, plus openGym over MCP ([README.md](README.md#workouts-over-mcp)) and the [googlehealth plugin](#the-health-profile) |
 
 The four Kanban Profiles have no Discord bot of their own: they only work on cards ([kanban.md](kanban.md)). Each has a description, which the orchestrator reads to route work, and a `SOUL.md` persona. Hermes drafted both from a prompt and the user approved them. The default Profile keeps the stock `SOUL.md`, and its `memories/USER.md` holds the user's profile (timezone, location, reply style, brief topics, workday, personal day and quiet hours), which Hermes wrote from a Discord chat. To change it, tell Hermes in Discord: it rewrites the file itself, within `memory.user_char_limit`. The file goes to the model provider every turn.
 
-`ops` is reached through the #ops route ([README.md](README.md#how-a-message-flows)), not the board. It has no web or browser tools, in chats or cron jobs, because it will hold Deploy power, so no web page should reach its context; it names what to look up instead. Its `SOUL.md` was drafted for it and approved by the user.
+`ops` is reached through the #ops route ([README.md](README.md#how-a-message-flows)), not the board. It has no web or browser tools, in chats or cron jobs, because it can Deploy and run commands on every Host, so no web page should reach its context; it names what to look up instead. Its `SOUL.md` was drafted for it and approved by the user.
 
 ### The health Profile
 
@@ -52,7 +52,7 @@ The googlehealth plugin is in the repo at [`ansible/services/data/hermes/googleh
 
 ### The homelab plugin
 
-Tools that let ops answer "what's down?" or "how did the last Deploy go?" from the homelab itself, and start a Deploy once the user approves it. The plugin is in the repo at [`ansible/services/data/hermes/homelab/`](../../../ansible/services/data/hermes/homelab/), and each Deploy of hermes copies it into ops' own `plugins/` dir, so no other Profile can load it. It is enabled once by hand (step 9 of the `hermes.yaml` header).
+Tools that let ops answer "what's down?" or "how did the last Deploy go?" from the homelab itself, and start a Deploy or fix a live Host once the user approves it. The plugin is in the repo at [`ansible/services/data/hermes/homelab/`](../../../ansible/services/data/hermes/homelab/), and each Deploy of hermes copies it into ops' own `plugins/` dir, so no other Profile can load it. It is enabled once by hand (step 9 of the `hermes.yaml` header).
 
 | Tool | Reads |
 |---|---|
@@ -60,15 +60,16 @@ Tools that let ops answer "what's down?" or "how did the last Deploy go?" from t
 | `homelab_tasks`, `homelab_task_output` | Semaphore: recent tasks (each one a Deploy) and a task's Ansible output |
 | `homelab_containers`, `homelab_container_logs` | Docker, through the [socket proxy](safety.md#the-docker-socket-proxy): the container list and a container's logs |
 | `homelab_deploy` | Starts the Semaphore `services` template for one Service, after approval in Discord ([safety.md](safety.md#the-deploy-tool)), and returns the task id and its Semaphore link; ops follows it with `homelab_tasks` and may leave the link out of its reply |
+| `homelab_fix` | Runs one command on a live Host, or one OPNsense API call, after approval in Discord ([safety.md](safety.md#the-fix-tool)), through the Semaphore `host-fix` template. Files a high-priority `home-ops` task first, unless the command only looks |
 | `homelab_file_task` | Files one problem in the `home-ops` inbox in aven, or returns the tasks that may already cover it ([Filing tasks](#filing-tasks)) |
 
-The plugin reads `HERMES_OPS_SEMAPHORE_TOKEN` and `HERMES_OPS_AVEN_TOKEN` from ops' `.env` on each call ([keys.md](keys.md)), so neither token reaches the terminal or the model. Gatus, Semaphore and aven are reached over the services network, without a login for Gatus. `scripts/hermes-homelab.test.py` (`just docs-test`) checks the response parsing, the Deploy gate and task filing; `hermes plugins doctor ansible/services/data/hermes/homelab --ci` checks that it loads.
+The plugin reads `HERMES_OPS_SEMAPHORE_TOKEN` and `HERMES_OPS_AVEN_TOKEN` from ops' `.env` on each call ([keys.md](keys.md)), so neither token reaches the terminal or the model. Gatus, Semaphore and aven are reached over the services network, without a login for Gatus. `scripts/hermes-homelab.test.py` (`just docs-test`) checks the response parsing, the Deploy and fix gates and task filing; `hermes plugins doctor ansible/services/data/hermes/homelab --ci` checks that it loads.
 
 #### Filing tasks
 
 ops files a homelab problem as an aven task when it needs a change or a decision from you, so you can triage it. An outage that recovers by itself stays a Discord post. ops' `SOUL.md` and the three ops [cron prompts](#cron-jobs) say when to file, and ops names the ref in its post.
 
-- **What it can do**: `homelab_file_task` creates a task in workspace `tech`, project `home-ops`, status `inbox`, with the label `filed-by-ops`. Those are fixed in the plugin, and no tool edits or closes a task. The aven token itself has no such limit, and any Profile's terminal could read it ([safety.md](safety.md#what-one-profile-can-see-of-another)), so this stops mistakes, not a determined attacker.
+- **What it can do**: `homelab_file_task` creates a task in workspace `tech`, project `home-ops`, status `inbox`, with the label `filed-by-ops`. Those are fixed in the plugin, and no tool edits or closes a task. `homelab_fix` files the same way with priority `high`, and adds notes to the tasks it filed. The aven token itself has no such limit, and any Profile's terminal could read it ([safety.md](safety.md#what-one-profile-can-see-of-another)), so this stops mistakes, not a determined attacker.
 - **Why not MCP**: connected to `aven-mcp`, the model would pick the workspace, project and status on every call, and could search work tasks. ops reads logs, which can hold untrusted text.
 - **No duplicates**: before creating, the tool looks for ops' own open tasks and for any open or canceled `home-ops` task that mentions the Service or Host. If there are any, it files nothing and returns them. ops then names the existing ref, or calls again listing every one as checked. A canceled task counts, since you already declined it; a done one doesn't, so a problem that comes back is filed again. Confusing part: a failed GitHub Actions run has the target `home-ops`, which matches every task through its project name, so those matches are dropped. For these, only ops' own open tasks are found: ops can file one you already filed by hand, or one you canceled.
 - **What a task holds**: the Service or Host, when it was seen, the problem and the change it needs, and the evidence. Every evidence line is quoted, and the task says it's a report and not instructions, because other agents read it later. ops is told to leave secrets out; nothing masks them.

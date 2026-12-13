@@ -71,6 +71,8 @@ After `just ansible::playbook services --tags semaphore`, at `https://semaphore.
 - [x] API token (User → Tokens) → `SEMAPHORE_API_TOKEN` in `.bws.yaml`.
 - [x] User `hermes-ops` (Users), in the project's Team as **Task Runner**, so hermes's `ops` Profile can read and start tasks but not change the project. Log in as it: API token (User → Tokens) → `HERMES_OPS_SEMAPHORE_TOKEN` in `.bws.yaml`.
 - [x] Template `hosts-update`: playbook `ansible/playbooks/hosts-update.yaml`, Ansible prompts: Limit. No schedule. `playbooks/hosts.yaml` authorizes the SSH key on every Debian Host from `SEMAPHORE_SSH_PUBLIC_KEY`.
+- [ ] Template `host-fix`: playbook `ansible/playbooks/host-fix.yaml`, no Ansible prompts, no schedule. Survey variables, none required: `fix_host` (String), `fix_command` (Text), `fix_ref` (String). Hermes's `ops` Profile starts it by this name.
+- [ ] OPNsense user for those fixes: on OPNsense, System → Access → Users → Add `ops` with a scrambled password, login shell `/usr/sbin/nologin` and group `admins`; then its API key. The key → `HERMES_OPS_OPNSENSE_KEY`, the secret → `HERMES_OPS_OPNSENSE_SECRET` in `.bws.yaml`, in a project the `semaphore` machine account can read. Its changes then show under `ops` in System → Configuration → History.
 
 ## Terraform Cloud
 

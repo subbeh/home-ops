@@ -21,6 +21,10 @@
 #      repository and variable group, and under Ansible prompts tick "Limit". No schedule.
 #      playbooks/hosts.yaml authorizes the key from 1 on every Debian Host: its public half goes
 #      in .bws.yaml as SEMAPHORE_SSH_PUBLIC_KEY.
+#   9. Template "host-fix", for hermes's homelab_fix: playbook ansible/playbooks/host-fix.yaml, the
+#      same inventory, repository and variable group, no Ansible prompts, and three survey variables,
+#      all optional: fix_host (string), fix_command (text) and fix_ref (string). The tool starts it by
+#      name. Semaphore refuses any other variable, and marks these so Ansible never templates them.
 semaphore:
   description: Ansible UI that runs Auto-deploys
 

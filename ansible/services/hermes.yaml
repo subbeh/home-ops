@@ -203,6 +203,12 @@
 #      `mcp_servers.aven`, cloned from default, from ops' config.yaml: with a token it would give ops
 #      every aven tool. ops' SOUL.md (user-approved) says when to file, and so do the prompts in
 #      steps 10 and 18.
+#  24. Live fixes, ops Profile only (docs/services/hermes/safety.md#the-fix-tool): the homelab
+#      plugin's homelab_fix starts Semaphore's host-fix template (step 9 of semaphore.yaml's header)
+#      with the hermes-ops token. Fixes on OPNsense use a user of their own, whose API key only
+#      Semaphore reads: the step is in docs/runbooks/manual-setup.md. ops' SOUL.md (user-approved)
+#      says when to fix and that cron runs only propose. approvals.cron_mode stays at its default,
+#      deny, which is what keeps cron runs from fixing anything.
 #
 # A Deploy kills running Kanban workers; the fixed hostname below lets their cards requeue
 # (docs/services/hermes/kanban.md). Deploy from main only, after `hermes kanban list`.
@@ -320,6 +326,9 @@ hermes:
     # running task) and hermes (ops' own container).
     - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/plugins/homelab/deployable.json"
       content: "{{ services | difference(['semaphore', 'hermes']) | to_json }}"
+    # The only targets homelab_fix takes.
+    - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/plugins/homelab/hosts.json"
+      content: "{{ groups['all'] | to_json }}"
     # In health's own plugins dir, so no other Profile can load the Google Health tools.
     - dest: "{{ services_data_dir }}/hermes/data/profiles/health/plugins/googlehealth"
       src: hermes/googlehealth

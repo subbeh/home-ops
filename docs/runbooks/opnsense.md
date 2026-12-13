@@ -172,6 +172,15 @@ The playbook makes an alias for each Network, Pool and address name in `network.
 
 There's no rollback: OPNsense dropped the filter savepoint API. If a rule change cuts the tailnet, a laptop on opnsense:1 still reaches `https://10.11.10.1:8443` through LAN's anti-lockout rule.
 
+### Getting back in
+
+When a change, by you, the playbook or Hermes's ops Profile ([safety.md](../services/hermes/safety.md#the-fix-tool)), cuts OPNsense off:
+
+1. **Away from home, or with no working Network**: open jetkvm at `http://192.168.11.11`, on kvm-switch input 1. It sits on main, in front of OPNsense, and gl-router-home's own tailnet route reaches it. Use the IP: OPNsense serves its name. Log in at the console as `root`.
+2. **At home**: a laptop on opnsense:1 reaches the UI through the anti-lockout rule, as above.
+3. **Undo**: the console menu's "Restore a backup" lists the last configurations, and the UI has them under System → Configuration → History, with the user who made each change (`ops` for Hermes). Restore the one from before the change, then reboot.
+4. Run the playbook with `--check --diff` to see what still differs from the repo.
+
 ## Home ingress
 
 HAProxy (os-haproxy) serves every home Service at `https://<service>.svc.sbbh.cloud` (`ingress_domain` in `group_vars/all/services.yaml`). The playbook builds it all from the inventory: every Service with an `ingress: {port: N}` key on a `local` Host gets a server, a backend and a line in one map file, plus a line per name in its `aliases`. The frontend listens on OPNsense's servers address `:443` only, so the WAN never sees it, and clients and the tailnet reach it through their pass rules. One Unbound override answers `*.svc.sbbh.cloud` with that address, and there's no public record. The `*.svc.sbbh.cloud` cert comes from the ACME client, like the UI's, and a renewal restarts HAProxy.

@@ -64,6 +64,8 @@ Symptom: `heartbeat blocked for more than 10 seconds` in `docker logs hermes`, t
 
 All Profiles share one container and its filesystem. Any Profile with a terminal can read every other Profile's files, `.env` keys and memory. This was a deliberate choice for the vps's memory ([README.md](README.md)): the guards above stop mistakes and casual prompt injection, not a determined attacker who has taken over a Profile.
 
+What that exposes most is ops' Semaphore token. With it, any Profile can run any command as root on every Debian Host and make any OPNsense API call, with no approval: the approval is asked inside this container, by the plugin, and Semaphore runs whatever the token starts. default, health and the Kanban Profiles read web pages, so a page that takes one over could get that far. The user accepted this when ops got [live fixes](#the-fix-tool). The alternative was to have the Semaphore run itself ask in Discord, through a webhook Hermes doesn't hold; switch to it if this risk stops being acceptable.
+
 Langfuse traces carry metadata only, so chat content stays off Langfuse Cloud ([profiles.md](profiles.md)).
 
 ## The Deploy tool
@@ -73,5 +75,28 @@ The `ops` Profile's `homelab_deploy` ([profiles.md](profiles.md#the-homelab-plug
 - A `pre_tool_call` hook in the plugin checks the Service against `deployable.json`, which each hermes Deploy writes into the plugin dir from the vps's Services in `inventory.yml`, minus semaphore (recreating it kills the running task) and hermes (ops' own container). Anything else is refused before any prompt; a missing file refuses everything.
 - For a deployable Service, the hook asks for approval, which posts the usual approval card. Deny, a timeout, an error in the gate, or a run with nobody to ask (cron) starts nothing.
 - Each call gets its own `rule_key`, so "Allow Session" or "Always Allow" never covers a later Deploy. The cost: "Always Allow" leaves a dead entry in `command_allowlist`.
-- The tool uses the `hermes-ops` Semaphore user's token from ops' `.env` ([keys.md](keys.md)), which the plugin reads per call, outside the terminal. Because Profiles share a filesystem, any Profile's terminal could still read it: the gate stops mistakes, not a determined attacker.
+- The tool uses the `hermes-ops` Semaphore user's token from ops' `.env` ([keys.md](keys.md)), which the plugin reads per call, outside the terminal. Because Profiles share a filesystem, any Profile's terminal could still read it: the gate stops mistakes, not a determined attacker. Semaphore also lets a task name another playbook than its template's, so the token can start every playbook in the repo.
 - `approvals.mode: off` or `/yolo` would skip this gate too.
+
+## The fix tool
+
+The `ops` Profile's `homelab_fix` runs one command on one live Host: as root over SSH on a Debian Host (the Proxmox Hosts included), or one API call on OPNsense. It starts Semaphore's `host-fix` template, which runs [`host-fix.yaml`](../../../ansible/playbooks/host-fix.yaml), so no SSH or API key enters the hermes container and Semaphore logs every run.
+
+- **Targets**: only a Host in `inventory.yml`. Each hermes Deploy writes the list to `hosts.json` in the plugin dir, and the playbook checks again. Anything else is refused before any prompt, and a missing file refuses everything.
+- **Approval**: the same gate as the Deploy tool, so a Deny, a timeout, an error or a cron run changes nothing, and each call has its own `rule_key`. Cron runs are refused by Hermes's default `approvals.cron_mode: deny`; leave it.
+- **The card shows the exact command**: Discord's card cuts a plugin's text at 300 characters without saying so and still offers Approve, and Hermes masks what looks like a secret while the original runs. So the tool refuses a command that doesn't fit (about 230 characters), that Hermes would mask or rewrite, or that isn't plain ASCII. After a Hermes bump, check that a long command's card still ends with its last line, such as "Files a high-priority task.".
+- **Every change is recorded**: before the run, the tool files a high-priority task in the `home-ops` inbox with the Host, the reason, the command and the repo change that would make it permanent. When aven can't take it, the fix doesn't run. The playbook adds the outcome as a note, with a link to the output, which stays in Semaphore because it can hold secrets. Later commands of the same fix go on the same task.
+- **Look only**: a command ops marks as changing nothing needs approval too, but files no task. The card says so. Nothing checks the mark, so deny a change that carries it.
+- **Live only**: ops never edits the repo, so the next Deploy can undo a fix. The task is what makes it last.
+
+What a fix can break on its way:
+
+| The fix | What happens |
+|---|---|
+| Restarts Hermes | The run goes on in Semaphore and its result lands on the task. ops' turn ends, so ask it again |
+| Restarts Semaphore, Docker or the vps | The command runs detached from SSH, so a restart of Semaphore doesn't stop it. The run ends without a result, and the task says to look in Semaphore's history |
+| Breaks aven | The result is retried for a minute, then the run ends red. Until aven is back, ops can't fix anything: Deploy aven or fix it by hand |
+| Cuts off a Host | The run ends red, and the result says the command may still be running |
+| Cuts off OPNsense | Discord and ops stay up, but every home Host is out of their reach. [Getting back in](../../runbooks/opnsense.md#getting-back-in) |
+
+A run is stopped after 30 minutes. Until then it holds Semaphore's one slot, so Auto-deploys wait.

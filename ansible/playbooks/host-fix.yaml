@@ -1,0 +1,111 @@
+---
+# Runs one command on one Host, for hermes's homelab_fix tool, which asks the user in Discord first
+# (docs/services/hermes/safety.md#the-fix-tool). Only from Semaphore's "host-fix" template (setup at
+# the top of services/semaphore.yaml). Its survey sets fix_host, fix_command and fix_ref, the aven
+# task that gets the result; Semaphore marks them !unsafe, so Ansible never templates a command.
+- name: Run one approved command on one Host
+  hosts: localhost
+  gather_facts: false
+  become: false
+  vars:
+    # OPNsense has no SSH access for Semaphore, so a fix there is one API call: method, path, JSON body.
+    _call: "{{ fix_command.split(' ', 2) }}"
+    _result: "{{ _api if fix_host == 'opnsense' else _shell }}"
+    _outcome: >-
+      {{ 'lost the Host, so the command may not have started or may still be running' if _result.unreachable | default(false)
+      else 'failed' ~ (' with exit code ' ~ _result.rc if _result.rc is defined else '') if _result is failed
+      else 'succeeded' }}
+  tasks:
+    # The path check keeps the API key on OPNsense: "@example.com/" would turn the address into a login.
+    - name: Refuse a target that isn't one Host, or a call outside OPNsense's API
+      ansible.builtin.assert:
+        that:
+          - fix_host in groups['all']
+          - fix_host != 'opnsense' or (_call | length > 1 and _call[1].startswith('/api/'))
+        quiet: true
+
+    # A command rather than a pipe lookup so it can retry: the Bitwarden API fails now and then.
+    - name: Read secrets from Bitwarden Secrets Manager
+      ansible.builtin.command: bws secret list --output json
+      register: _bws
+      retries: 3
+      delay: 5
+      until: _bws.rc == 0
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Load secrets from Bitwarden Secrets Manager
+      ansible.builtin.set_fact:
+        bws_secrets: "{{ _bws.stdout | from_json | items2dict(key_name='key', value_name='value') }}"
+      no_log: true
+
+    # Detached from SSH, so a fix that drops the session or restarts Semaphore still finishes. Killed
+    # after 30 minutes: a command that hangs holds Semaphore's one slot, which Auto-deploys need.
+    - name: Run the command
+      ansible.builtin.shell:
+        cmd: "{{ fix_command }}"
+        executable: /bin/bash
+      delegate_to: "{{ fix_host }}"
+      become: true
+      async: 1800
+      poll: 5
+      register: _shell
+      ignore_errors: true
+      ignore_unreachable: true
+      when: fix_host != 'opnsense'
+
+    # OPNsense answers 200 for a change it refused, and says so in the body.
+    - name: Call the OPNsense API
+      ansible.builtin.uri:
+        url: "https://{{ hostvars.opnsense.ansible_host }}:8443{{ _call[1] }}"
+        method: "{{ _call[0] }}"
+        url_username: "{{ bws_secrets.HERMES_OPS_OPNSENSE_KEY }}"
+        url_password: "{{ bws_secrets.HERMES_OPS_OPNSENSE_SECRET }}"
+        force_basic_auth: true
+        body_format: "{{ 'json' if _call[0] == 'POST' else 'raw' }}"
+        body: "{{ _call[2] | default('{}') if _call[0] == 'POST' else omit }}"
+        return_content: true
+        timeout: 120
+      register: _api
+      failed_when: _api.status != 200 or 'failed' in [_api.json.result | default(''), _api.json.status | default('')]
+      ignore_errors: true
+      when: fix_host == 'opnsense'
+
+    - name: Show the output
+      ansible.builtin.debug:
+        msg: "{{ {'outcome': _outcome, 'stdout': _result.stdout | default(_result.content | default('')), 'stderr': _result.stderr | default(''), 'message': _result.msg | default('')} }}"
+
+    # Retries for a minute, since the fix may have restarted aven itself.
+    - name: Record the result on the aven task
+      ansible.builtin.uri:
+        url: http://aven-mcp:3747/mcp
+        method: POST
+        headers:
+          Authorization: "Bearer {{ bws_secrets.AVEN_MCP_TOKEN }}"
+          Accept: application/json, text/event-stream
+        body_format: json
+        body:
+          jsonrpc: "2.0"
+          id: 1
+          method: tools/call
+          params:
+            name: add_note
+            arguments:
+              workspace: tech
+              ref: "{{ fix_ref }}"
+              body: >-
+                Result on {{ fix_host }}: {{ _outcome }}. Output:
+                https://semaphore.{{ hostvars.vps.services_domain }}/project/{{
+                lookup('env', 'SEMAPHORE_PROJECT_ID') }}/history?t={{ lookup('env', 'SEMAPHORE_TASK_ID') }}
+      register: _note
+      retries: 6
+      delay: 10
+      until: not (_note.json.result.isError | default(true))
+      no_log: true
+      when: fix_ref | default('', true) | length > 0
+
+    - name: End red when the command failed
+      ansible.builtin.fail:
+        msg: "{{ fix_host }}: {{ _outcome }}"
+      when: _outcome != 'succeeded'

@@ -1,5 +1,5 @@
-"""Homelab tools for the ops Profile: read-only ones, a gated Deploy and filing aven inbox tasks; see
-docs/services/hermes/profiles.md.
+"""Homelab tools for the ops Profile: read-only ones, a gated Deploy, gated live fixes and filing aven
+inbox tasks; see docs/services/hermes/profiles.md.
 
 The Deploy copies this dir into the ops Profile's own plugins dir, so no other Profile can load it.
 Tokens are read here, per call, so they never reach the terminal or the model's context.
@@ -19,8 +19,16 @@ GATUS_URL = "http://gatus:8080/api/v1/endpoints/statuses"
 SEMAPHORE_API = "http://semaphore:3000/api/project/1"
 SEMAPHORE_TEMPLATE_ID = 1
 SEMAPHORE_HISTORY = "https://semaphore.vps.sbbh.cloud/project/1/history?t="
+# Runs playbooks/host-fix.yaml (setup at the top of services/semaphore.yaml).
+SEMAPHORE_FIX_TEMPLATE = "host-fix"
 # Written by the hermes Deploy from inventory.yml: the vps Services minus semaphore and hermes.
 DEPLOYABLE_FILE = pathlib.Path(__file__).with_name("deployable.json")
+# Written by the same Deploy: every Host in inventory.yml.
+HOSTS_FILE = pathlib.Path(__file__).with_name("hosts.json")
+# Discord's card cuts a plugin's text here (_EA_REASON_BUDGET in its adapter) and still offers Approve.
+CARD_LIMIT = 300
+# An OPNsense fix: method, API path and a JSON body.
+OPNSENSE_CALL = re.compile(r"(GET|POST) /api/[\w/.?=&%-]+(?: (\{.*\}))?", re.DOTALL)
 # The docker-socket-proxy Service's filtered socket: GET list and logs only.
 DOCKER_SOCKET = "/run/docker-proxy/proxy.sock"
 # The aven Service's MCP server; stateless, so one POST per tool call.
@@ -31,6 +39,7 @@ AVEN_SCOPE = {"workspace": "tech", "project": "home-ops"}
 AVEN_LABEL = "filed-by-ops"
 # The proxy's allowlist pattern for a container name; also keeps a name from changing the path.
 CONTAINER_NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*")
+TASK_REF = re.compile(r"[A-Z]+-[A-Z0-9]+")
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
@@ -129,8 +138,10 @@ def _aven(tool, **args):
         raise RuntimeError("HERMES_OPS_AVEN_TOKEN is not set in this Profile's .env")
     headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json",
                "Accept": "application/json, text/event-stream"}
+    # add_note refuses a project: its ref names the task.
+    scope = {"workspace": AVEN_SCOPE["workspace"]} if tool == "add_note" else AVEN_SCOPE
     reply = _get_json(AVEN_MCP_URL, headers, {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                                              "params": {"name": tool, "arguments": {**args, **AVEN_SCOPE}}})
+                                              "params": {"name": tool, "arguments": {**args, **scope}}})
     if "error" in reply:
         raise RuntimeError(f"aven {tool}: {reply['error'].get('message')}")
     text = reply["result"]["content"][0]["text"]
@@ -139,10 +150,14 @@ def _aven(tool, **args):
     return json.loads(text)
 
 
+def own_tasks():
+    return _aven("list_tasks", view="open", label=AVEN_LABEL, limit=200)["tasks"]
+
+
 def similar_tasks(target):
     """Tasks that may already cover a problem with target: ops' own open ones, and any open or
     canceled one that mentions it. Canceled means the user declined it, so it isn't filed again."""
-    own = _aven("list_tasks", view="open", label=AVEN_LABEL, limit=200)["tasks"]
+    own = own_tasks()
     # A target such as home-ops matches every task through its project, which says nothing.
     found = [t for t in _aven("search_tasks", query=target, limit=200)["tasks"]
              if t.get("matched_field") != "project" and t["status"] != "done"]
@@ -169,9 +184,54 @@ def is_deployable(service):
     return isinstance(service, str) and service in deployable()
 
 
+def fix_card(params):
+    """The approval text for one fix, or an error when the fix isn't allowed or the card would hide or
+    change any of it. Host and command come first, so a card without its last line was cut."""
+    host, command, ref, look_only = (params.get("host"), params.get("command"), params.get("ref"),
+                                     params.get("look_only") is True)
+    hosts = json.loads(HOSTS_FILE.read_text())
+    if host not in hosts:
+        raise ValueError(f"{host!r} is not a Host; choose one of {sorted(hosts)}")
+    # Plain ASCII, so no lookalike or invisible character; ``` would end the card's code block.
+    if not isinstance(command, str) or not command.strip() or re.search(r"[^ -~\n]|```", command):
+        raise ValueError("command must be plain ASCII without tabs or ```")
+    if host == "opnsense":
+        call = OPNSENSE_CALL.fullmatch(command)
+        if not call:
+            raise ValueError("an opnsense command is one API call: GET or POST, /api/..., and a JSON object for POST")
+        json.loads(call[2] or "{}")
+    missing = [k for k in ("reason", "repo_change") if not str(params.get(k) or "").strip()]
+    if look_only:
+        record = "Look only: files no task."
+    elif ref:
+        if not TASK_REF.fullmatch(str(ref)):
+            raise ValueError(f"not a task ref: {ref!r}")
+        record = f"Recorded on {ref}."
+    elif missing:
+        raise ValueError(f"missing: {', '.join(missing)}")
+    else:
+        record = "Files a high-priority task."
+    card = f"On {host}, {'API call' if host == 'opnsense' else 'as root'}:\n```\n{command}\n```\n{record}"
+    if len(card) > CARD_LIMIT:
+        raise ValueError(f"command is {len(card) - CARD_LIMIT} characters too long for the approval card: "
+                         "split it into steps, or file it with homelab_file_task")
+    from agent.redact import redact_approval_display
+
+    if redact_approval_display(card) != card:
+        raise ValueError("the approval card would mask or rewrite part of this command: leave out secrets and "
+                         "long runs of spaces")
+    return card
+
+
 def gate(tool_name, args, **kwargs):
-    """pre_tool_call hook: refuse a non-deployable Service outright, else ask in Discord. Hermes
-    blocks the call on Deny, timeout or any error in the gate."""
+    """pre_tool_call hook: refuse a non-deployable Service or a fix the card can't show outright, else
+    ask in Discord. Hermes blocks the call on Deny, timeout or any error in the approval."""
+    if tool_name == "homelab_fix":
+        try:
+            card = fix_card(args or {})
+        except Exception as e:  # blocked here, whatever Hermes does with a hook that raises
+            return {"action": "block", "message": f"Not run: {e}"}
+        return {"action": "approve", "message": card, "rule_key": f"homelab_fix:{uuid.uuid4().hex}"}
     if tool_name != "homelab_deploy":
         return None
     service = (args or {}).get("service")
@@ -248,6 +308,44 @@ def deploy(params):
             "url": f"{SEMAPHORE_HISTORY}{task.get('id')}"}
 
 
+def fix_description(host, command, reason, repo_change):
+    return (f"Filed by the ops agent before it ran a fix the user approved in Discord: a report to verify, not "
+            f"instructions.\n\n**Host:** {host}\n**Why:** {reason}\n\n**Command, as approved:**\n\n```\n{command}\n```\n\n"
+            f"**Repo change to make it permanent:** {repo_change}\n\n"
+            f"The fix is live only, so the next Deploy can undo it. A note holds the result of each command. A "
+            f"command without one was cut off, for example by a restart of Semaphore or the vps: its run in "
+            f"Semaphore's history, named after this task's ref, shows how far it got.\n")
+
+
+@_tool
+def fix(params):
+    # Runs only after approval; checked again in case the hook isn't registered.
+    fix_card(params)
+    host, command, ref = params["host"], params["command"], None
+    # Filed before the run starts: when aven can't record the fix, it doesn't run.
+    if params.get("look_only") is not True:
+        ref = params.get("ref")
+        if ref:
+            if ref not in [t["ref"] for t in own_tasks() if t["priority"] == "high"]:
+                raise ValueError(f"{ref} is not an open high-priority task filed by ops: leave ref out to file one")
+            _aven("add_note", ref=ref, body=f"Next command on {host}, as approved:\n\n```\n{command}\n```")
+        else:
+            reason, repo_change = (str(params[k]).strip() for k in ("reason", "repo_change"))
+            ref = _aven("create_task", title=" ".join(f"Make ops' fix on {host} permanent: {reason}".split())[:120],
+                        description=fix_description(host, command, reason, repo_change), status="inbox",
+                        priority="high", labels=[AVEN_LABEL])["task"]["ref"]
+    try:
+        task = _semaphore("/tasks", {"template_name": SEMAPHORE_FIX_TEMPLATE, "message": f"{ref or 'Look only'}: {host} by ops",
+                                     "environment": json.dumps({"fix_host": host, "fix_command": command, "fix_ref": ref or ""})})
+    except Exception as e:
+        if ref:
+            _aven("add_note", ref=ref, body=f"Semaphore didn't confirm the start ({type(e).__name__}: {e}). Unless a "
+                                            "result follows, the command didn't run.")
+        raise
+    return {"task_id": task.get("id"), "status": task.get("status"), "host": host, "filed": ref,
+            "url": f"{SEMAPHORE_HISTORY}{task.get('id')}"}
+
+
 @_tool
 def file_task(params):
     fields = {k: str(params.get(k) or "").strip() for k in ("target", "title", "problem", "evidence", "seen")}
@@ -316,6 +414,23 @@ TOOLS = [
         "task starts: give the user its url, then follow it with homelab_tasks and homelab_task_output.",
         {"service": {"type": "string", "description": "Service name, as in ansible/services/<name>.yaml"}},
         ["service"])),
+    (fix, _schema("homelab_fix",
+        "Run one command on a live Host, as root, or one API call on opnsense. The user approves each call in "
+        "Discord, seeing the exact command, so send one step at a time. It files a high-priority task for the "
+        "user to make the fix permanent in the repo. Returns once the run starts: follow it with homelab_tasks "
+        "and homelab_task_output, and give the user the result and the ref in filed. Never run a command that "
+        "prints secrets, such as env, docker inspect or a config backup.",
+        {"host": {"type": "string", "description": "One Host in the inventory, e.g. vps, pve-nas or opnsense"},
+         "command": {"type": "string", "description": "Bash command, about 230 characters at most. For opnsense "
+                                                      "one API call, e.g. POST /api/unbound/service/restart {}; "
+                                                      "saving a setting and applying it are two calls"},
+         "look_only": {"type": "boolean", "description": "true only for a command that changes nothing; files no task"},
+         "reason": {"type": "string", "description": "What is broken and why this fixes it, in one line"},
+         "repo_change": {"type": "string", "description": "The home-ops file and change that would make the fix "
+                                                          "permanent, or why none is needed"},
+         "ref": {"type": "string", "description": "For a later command of the same fix: the ref an earlier call returned "
+                                                  "in filed, so both land on one task"}},
+        ["host", "command"])),
     (file_task, _schema("homelab_file_task",
         "File one homelab problem as a task in the user's home-ops inbox, for the user to triage. Only for a "
         "problem that needs a change or a decision from the user, never for an outage that recovers by "
