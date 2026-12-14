@@ -21,6 +21,7 @@ Draft. Facts that aren't in this repo are marked TODO.
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
   printf 'vm.swappiness = 100\n' > /etc/sysctl.d/91-swap.conf && sysctl -p /etc/sysctl.d/91-swap.conf
   ```
+- The journal cap comes from the hosts playbook ([deploy.md](deploy.md#host-packages)); run it once the tailnet is up (section 2).
 
 ## 2. Tailnet
 

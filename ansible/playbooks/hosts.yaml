@@ -123,6 +123,30 @@
       # Fails in check mode before the first real run wrote the unit.
       ignore_errors: "{{ ansible_check_mode }}"
 
+    # journald's default cap is 10% of the filesystem, up to 4G, which a small disk can't spare.
+    - name: Create the journald drop-in directory on the vps
+      ansible.builtin.file:
+        path: /etc/systemd/journald.conf.d
+        state: directory
+        mode: "0755"
+      when: inventory_hostname == 'vps'
+
+    - name: Cap the vps journal
+      ansible.builtin.copy:
+        dest: /etc/systemd/journald.conf.d/size.conf
+        mode: "0644"
+        content: |
+          [Journal]
+          SystemMaxUse=500M
+      register: _journal_cap
+      when: inventory_hostname == 'vps'
+
+    - name: Restart journald on a new cap
+      ansible.builtin.systemd_service:
+        name: systemd-journald
+        state: restarted
+      when: _journal_cap is changed
+
     # For Semaphore's hosts-update template. lineinfile, not authorized_key: on pve Hosts the file
     # links to /etc/pve/priv/authorized_keys, and lineinfile writes through the link.
     - name: Authorize Semaphore's SSH key for the Ansible user
