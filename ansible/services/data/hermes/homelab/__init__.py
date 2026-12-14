@@ -10,6 +10,7 @@ import json
 import pathlib
 import re
 import socket
+import subprocess
 import time
 import urllib.request
 import uuid
@@ -29,6 +30,11 @@ FIX_POLL = 3
 HOSTS_FILE = pathlib.Path(__file__).with_name("hosts.json")
 # Recreating semaphore kills the running task; hermes is ops' own container.
 NEVER_DEPLOYED = ("semaphore", "hermes")
+# Written by the hermes Deploy: homelab_look's SSH config, one Host entry per Debian Host, and its key beside it.
+SSH_CONFIG = pathlib.Path(__file__).with_name("ssh") / "config"
+# Seconds a look may run, and the characters of each stream it returns, from the end.
+LOOK_TIMEOUT = 60
+LOOK_CHARS = 20000
 # Discord's card cuts a plugin's text here (_EA_REASON_BUDGET in its adapter) and still offers Approve.
 CARD_LIMIT = 300
 # An OPNsense fix: method, API path and a JSON body.
@@ -376,6 +382,32 @@ def wait_for_fix(task_id):
     return {"status": status, "output": output}
 
 
+def look_hosts():
+    try:
+        return [h for h in re.findall(r"^Host (\S+)$", SSH_CONFIG.read_text(), re.MULTILINE) if h != "*"]
+    except OSError:
+        return []
+
+
+@_tool
+def look(params):
+    # No approval: the Host's sudo list keeps the ops login to reads (safety.md#the-look-tool).
+    host, command = params.get("host"), params.get("command")
+    if host not in look_hosts():
+        raise ValueError(f"{host!r} has no look login; choose one of {look_hosts()}, or homelab_fix with look_only "
+                         "for opnsense")
+    if not isinstance(command, str) or not command.strip():
+        raise ValueError("command must be a non-empty string")
+    try:
+        run = subprocess.run(["ssh", "-F", str(SSH_CONFIG), host, command], capture_output=True, text=True,
+                             errors="replace", stdin=subprocess.DEVNULL, timeout=LOOK_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise TimeoutError(f"no end after {LOOK_TIMEOUT} s: bound it, e.g. docker logs --tail, journalctl -n, "
+                           "docker events --until") from None
+    return {"host": host, "exit": run.returncode, "stdout": ANSI.sub("", run.stdout)[-LOOK_CHARS:],
+            "stderr": run.stderr[-LOOK_CHARS:]}
+
+
 @_tool
 def fix(params):
     # Runs only after approval; checked again in case the hook isn't registered.
@@ -467,6 +499,19 @@ TOOLS = [
         {"name": {"type": "string", "description": "Container name from homelab_containers"},
          "tail": {"type": "integer", "description": "Lines from the end, default 100, max 1000"}},
         ["name"])),
+    (look, _schema("homelab_look",
+        "Run one read-only command on a Debian Host, over SSH as the unprivileged user ops, with no "
+        "approval, and get its exit code and output. Look with it as much as a diagnosis needs, before and after "
+        "a fix; change things only with homelab_fix. Pipes and grep work, and journalctl and systemctl status "
+        "need no sudo. Root reads go through sudo, which allows only these, with flags before the container "
+        "name: docker ps, events and images (-a, --filter key=value, --format), docker logs (--tail, -n, "
+        "--since, --until, -t; no -f), docker stats --no-stream, docker inspect --format with only State, "
+        "RestartCount, Name, Created, Image and HostConfig.RestartPolicy, ss -tlnp, and pct list and status. "
+        "Formats take {{.Field}} or {{json .Field}} only. A command must end within 60 s, so bound events with "
+        "--until. Never print secrets, such as env or .env files.",
+        {"host": {"type": "string", "description": "A Debian Host, e.g. vps, nas-svc or pve-nas"},
+         "command": {"type": "string", "description": "Bash command, e.g. sudo docker logs --tail 50 whoami"}},
+        ["host", "command"])),
     (deploy, _schema("homelab_deploy",
         "Deploy one Service to its Host, the vps or a home one, by starting the Semaphore services template "
         "with its tag. The user approves each call in Discord. Refuses semaphore, hermes and a Service on more "
@@ -476,8 +521,8 @@ TOOLS = [
         ["service"])),
     (fix, _schema("homelab_fix",
         "Run one command on a live Host, as root, or one API call on opnsense. The user approves each call in "
-        "Discord, seeing the exact command, so send one change at a time, but put related look_only checks in one "
-        "command. It files a high-priority task for the user to make the fix permanent in the repo. Waits up to 2 "
+        "Discord, seeing the exact command, so send one change at a time, and look with homelab_look, which needs "
+        "no approval: look_only here is for opnsense GET calls and root reads homelab_look's sudo refuses. It files a high-priority task for the user to make the fix permanent in the repo. Waits up to 2 "
         "minutes for the run and returns its output, so don't sleep or read the output again; when the reply has "
         "next, do what it says. Give the user the result and the ref in filed. To confirm a fix of a Service that "
         "homelab_status lists, use that, once its checked time is after the fix, not another command. Never run a "

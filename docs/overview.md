@@ -68,6 +68,7 @@ Who holds what, and where it comes from. Everything marked Bitwarden is a Secret
 | `SEMAPHORE_ACCESS_KEY_ENCRYPTION` | Bitwarden → Semaphore container env | Semaphore | Encrypt its Key Store; never rotate it casually |
 | Semaphore SSH key | Semaphore Key Store; public half in `SEMAPHORE_SSH_PUBLIC_KEY`, authorized on every Debian Host by `playbooks/hosts.yaml` | Semaphore tasks | SSH to the Hosts as their `ansible_user` |
 | `HERMES_OPS_SEMAPHORE_TOKEN` (`hermes-ops` user) | Bitwarden → ops' `.env` in the hermes container | hermes | Start Semaphore tasks: Deploys, and any command on any Host ([safety.md](services/hermes/safety.md#the-fix-tool)) |
+| `OPS_SSH_KEY` / `_PUBLIC_KEY` | Bitwarden SSH key item → ops' plugin dir in the hermes container; the public half authorized by `playbooks/hosts.yaml` | hermes | Log in to every Debian Host as `ops` for read-only looks ([safety.md](services/hermes/safety.md#the-look-tool)) |
 | `HERMES_OPS_OPNSENSE_KEY` / `_SECRET` (`ops` user) | Bitwarden | Semaphore tasks | Change OPNsense over its API, for ops' live fixes |
 | `SEMAPHORE_API_TOKEN` | Bitwarden → GitHub secret, by `tfe-admin` | deploy workflow | Start and poll Semaphore tasks |
 | `TS_OAUTH_CLIENT_ID` / `TS_OAUTH_SECRET` (`tag:ci`) | created by the `tailscale` stack → GitHub secrets, by `tfe-admin` | deploy workflow | Join the tailnet; reach only `vps:443` |

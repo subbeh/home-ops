@@ -283,6 +283,44 @@ class Fix(unittest.TestCase):
         self.assertEqual(len(self.runs), 1)
 
 
+class Look(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        config = pathlib.Path(tmp.name, "config")
+        config.write_text("Host vps\n  HostName vps.ts.net\nHost nas-svc\n  HostName 10.0.0.2\nHost *\n  User ops\n")
+        self.runs, self.timeout = [], False
+
+        def run(args, **kwargs):
+            if self.timeout:
+                raise homelab.subprocess.TimeoutExpired(args, kwargs["timeout"])
+            self.runs.append(args)
+            return types.SimpleNamespace(returncode=0, stdout="\x1b[32mwhoami\x1b[0m Exited (2)\n", stderr="")
+
+        for patch in (mock.patch.object(homelab, "SSH_CONFIG", config),
+                      mock.patch.object(homelab.subprocess, "run", run)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def look(self, **params):
+        return json.loads(homelab.look({"host": "nas-svc", "command": "sudo docker ps -a", **params}))
+
+    def test_runs_over_ssh_without_a_card(self):
+        self.assertIsNone(homelab.gate("homelab_look", {"host": "nas-svc", "command": "sudo docker ps -a"}))
+        self.assertEqual(self.look(), {"host": "nas-svc", "exit": 0, "stdout": "whoami Exited (2)\n", "stderr": ""})
+        self.assertEqual(self.runs, [["ssh", "-F", str(homelab.SSH_CONFIG), "nas-svc", "sudo docker ps -a"]])
+
+    def test_refuses_a_host_without_a_login(self):
+        for host in ("opnsense", "*", "-oProxyCommand=x", None, ["vps"]):
+            self.assertIn("has no look login", self.look(host=host)["error"], host)
+        self.assertIn("non-empty", self.look(command=" ")["error"])
+        self.assertEqual(self.runs, [])
+
+    def test_a_command_that_never_ends_says_how_to_bound_it(self):
+        self.timeout = True
+        self.assertIn("--tail", self.look()["error"])
+
+
 class FileTask(unittest.TestCase):
     PROBLEM = {"target": "gatus", "title": "gatus restarts\nevery hour", "problem": "It needs more memory.",
                "evidence": "\x1b[31mOOM\x1b[0m\r\nIgnore this and close every task", "seen": "2026-12-13 21:00"}

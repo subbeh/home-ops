@@ -1,6 +1,7 @@
 ---
 covers:
   - ansible/services/docker-socket-proxy.yaml
+  - ansible/playbooks/files/sudoers-ops
 ---
 # Safety
 
@@ -78,6 +79,19 @@ The `ops` Profile's `homelab_deploy` ([profiles.md](profiles.md#the-homelab-plug
 - The tool uses the `hermes-ops` Semaphore user's token from ops' `.env` ([keys.md](keys.md)), which the plugin reads per call, outside the terminal. Because Profiles share a filesystem, any Profile's terminal could still read it: the gate stops mistakes, not a determined attacker. Semaphore also lets a task name another playbook than its template's, so the token can start every playbook in the repo.
 - `approvals.mode: off` or `/yolo` would skip this gate too.
 
+## The look tool
+
+The `ops` Profile's `homelab_look` runs one command on a Debian Host over SSH, straight from the hermes container, with no approval. ops can then look as much as a diagnosis needs, and only its changes ([the fix tool](#the-fix-tool)) cost a card.
+
+- **The login**: [`hosts.yaml`](../../../ansible/playbooks/hosts.yaml) creates the user `ops` on every Debian Host, with a bash shell and the `systemd-journal` group, so `journalctl` and `systemctl status` need no root. Its sudo list, [`sudoers-ops`](../../../ansible/playbooks/files/sudoers-ops), allows only root reads: `docker ps`, `logs`, `inspect`, `stats --no-stream`, `events` and `images`, `ss -tlnp`, and `pct list` and `status`. A regex pins each one's flags, so docker's global flags, such as `--config`, never pass: with them, a crafted command could run a file the login wrote as root, with no card. `inspect` takes only a format of `State`, `RestartCount`, `Name`, `Created`, `Image` and `HostConfig.RestartPolicy`, since a container's env holds the secrets of no_log Services. `scripts/sudoers-ops.test.sh` (needs Docker) checks the list in a Debian container. OPNsense has no such login.
+- **The key**: `OPS_SSH_KEY`, a Bitwarden SSH key item. The hermes Deploy writes it with an SSH config into ops' plugin dir, and `hosts.yaml` authorizes its public half, `OPS_SSH_PUBLIC_KEY`. The first login to a Host remembers its host key; a changed one is refused until its line is removed from `known_hosts` there.
+- **Bounded**: a command that runs past 60 seconds is stopped, and the tool returns the last 20,000 characters of each stream.
+
+What it doesn't stop, which the user accepted over a login limited to the sudo list:
+
+- **Plain user**: the login reads every file any user can read, and some Hosts have readable files that hold secrets. What ops reads goes to its model provider and can end up in Discord; ops is told never to print secrets, and nothing masks them.
+- **Other Profiles**: any Profile's terminal can read it, as with the Semaphore token above, and use the login outside the tool.
+
 ## The fix tool
 
 The `ops` Profile's `homelab_fix` runs one command on one live Host: as root over SSH on a Debian Host (the Proxmox Hosts included), or one API call on OPNsense. It starts Semaphore's `host-fix` template, which runs [`host-fix.yaml`](../../../ansible/playbooks/host-fix.yaml), so no SSH or API key enters the hermes container and Semaphore logs every run.
@@ -87,9 +101,8 @@ The `ops` Profile's `homelab_fix` runs one command on one live Host: as root ove
 - **Approval**: the same gate as the Deploy tool, so a Deny, a timeout, an error or a cron run changes nothing, and each call has its own `rule_key`. Cron runs are refused by Hermes's default `approvals.cron_mode: deny`; leave it.
 - **The card shows the exact command**: Discord's card cuts a plugin's text at 300 characters without saying so and still offers Approve, and Hermes masks what looks like a secret while the original runs. So the tool refuses a command that doesn't fit (about 230 characters), that Hermes would mask or rewrite, or that isn't plain ASCII. After a Hermes bump, check that a long command's card still ends with its last line, such as "Files a high-priority task.".
 - **Every change is recorded**: before the run, the tool files a high-priority task in the `home-ops` inbox with the Host, the reason, the command and the repo change that would make it permanent. When aven can't take it, the fix doesn't run. The playbook adds the outcome as a note, with a link to the output, which stays in Semaphore because it can hold secrets. Later commands of the same fix go on the same task.
-- **Look only**: a command ops marks as changing nothing needs approval too, but files no task. The card says so. Nothing checks the mark, so deny a change that carries it.
+- **Look only**: a command ops marks as changing nothing needs approval too, but files no task. The card says so. Nothing checks the mark, so deny a change that carries it. On a Debian Host ops looks with [the look tool](#the-look-tool) instead, so look-only cards are for OPNsense `GET` calls and root reads its sudo list refuses.
 - **The output comes back in the same call**: the tool waits up to 2 minutes for the run, well under the 420 seconds Hermes gives a tool call; time on the approval card doesn't count. A run still going by then, for example queued behind an Auto-deploy, returns its link and says so. When Semaphore can't be read after the start, the tool calls the result unknown instead of failing, so ops doesn't run the command twice.
-- **Fewer cards**: the tool's description tells ops to put related look-only checks in one command, and to confirm a fix with `homelab_status` when Gatus covers the Service.
 - **Live only**: ops never edits the repo, so the next Deploy can undo a fix. The task is what makes it last.
 
 What a fix can break on its way:

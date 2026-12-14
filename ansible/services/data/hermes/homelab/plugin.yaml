@@ -1,7 +1,7 @@
 ---
 name: homelab
 version: 1.0.0
-description: Homelab tools for the ops Profile - Gatus status, Semaphore tasks, container list and logs, Discord-approved Deploys and live fixes, and filing aven inbox tasks
+description: Homelab tools for the ops Profile - Gatus status, Semaphore tasks, container list and logs, read-only looks on the Hosts, Discord-approved Deploys and live fixes, and filing aven inbox tasks
 provides_tools:
   - homelab_status
   - homelab_tasks
@@ -9,6 +9,7 @@ provides_tools:
   - homelab_containers
   - homelab_container_logs
   - homelab_deploy
+  - homelab_look
   - homelab_fix
   - homelab_file_task
 provides_hooks:

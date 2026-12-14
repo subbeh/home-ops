@@ -117,7 +117,7 @@ The default Profile's **moto-trip-planning** skill plans a multi-day motorcycle 
 | [profiles.md](profiles.md) | Which Profiles exist, their models and jobs, cron jobs, model costs and Langfuse, how to add a Profile |
 | [keys.md](keys.md) | How keys get from Bitwarden into each Profile, and why not through the dashboard |
 | [kanban.md](kanban.md) | How a goal becomes cards, the review loop, Discord notices, quota alerts, what a Deploy does to running cards |
-| [safety.md](safety.md) | Approvals, the socket proxy, resource limits, what one Profile can see of another, how ops Deploys and fixes live Hosts |
+| [safety.md](safety.md) | Approvals, the socket proxy, resource limits, what one Profile can see of another, how ops looks at, Deploys and fixes live Hosts |
 | [vault.md](vault.md) | Where the notes vault lives, which Profiles write it, the notes Hermes keeps there, its hourly history and how to roll a note back |
 | [running.md](running.md) | Deploying hermes, rotating a key, rolling back config, reading logs, common failures |
 

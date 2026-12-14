@@ -60,6 +60,7 @@ Tools that let ops answer "what's down?" or "how did the last Deploy go?" from t
 | `homelab_status` | Gatus: each endpoint up or down, recent results, the last failure's errors |
 | `homelab_tasks`, `homelab_task_output` | Semaphore: recent tasks (each one a Deploy) and a task's Ansible output |
 | `homelab_containers`, `homelab_container_logs` | Docker, through the [socket proxy](safety.md#the-docker-socket-proxy): the container list and a container's logs |
+| `homelab_look` | Runs one read-only command on a Debian Host over SSH, as the `ops` user, with no approval ([safety.md](safety.md#the-look-tool)) |
 | `homelab_deploy` | Starts the Semaphore `services` template for one Service, after approval in Discord ([safety.md](safety.md#the-deploy-tool)), and returns the task id and its Semaphore link; ops follows it with `homelab_tasks` and may leave the link out of its reply |
 | `homelab_fix` | Runs one command on a live Host, or one OPNsense API call, after approval in Discord ([safety.md](safety.md#the-fix-tool)), through the Semaphore `host-fix` template, and returns its output. Files a high-priority `home-ops` task first, unless the command only looks. Its description lists each Host's Services, so ops can also say what runs where |
 | `homelab_file_task` | Files one problem in the `home-ops` inbox in aven, or returns the tasks that may already cover it ([Filing tasks](#filing-tasks)) |

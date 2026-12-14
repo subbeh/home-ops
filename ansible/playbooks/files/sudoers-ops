@@ -1,0 +1,15 @@
+# The ops login's root reads (docs/services/hermes/safety.md#the-look-tool), installed by playbooks/hosts.yaml.
+# Each command's arguments are a regex (sudo 1.9.10+), so docker's global flags such as --config, which can
+# run a file the ops user wrote as root, never match. \= and \: are sudoers escapes. Formats take {{.Field}}
+# only, and inspect only State, RestartCount, Name, Created, Image and HostConfig.RestartPolicy, so never
+# a container's env. Check a change with scripts/sudoers-ops.test.sh.
+ops ALL=(root) NOPASSWD: \
+    /usr/bin/docker ^ps( -a| --all| --no-trunc| --filter [a-z]+\=[A-Za-z0-9][A-Za-z0-9_.\:/-]*| --format [ |A-Za-z\=]*\{\{(json )?\.[A-Za-z][A-Za-z.]*\}\}([ |A-Za-z\=]*\{\{(json )?\.[A-Za-z][A-Za-z.]*\}\})*[ |A-Za-z\=]*)*$, \
+    /usr/bin/docker ^logs( -t| --timestamps| -n [0-9]+| --tail [0-9]+| --since [0-9A-Za-z][0-9A-Za-z.\:+-]*| --until [0-9A-Za-z][0-9A-Za-z.\:+-]*)* [A-Za-z0-9][A-Za-z0-9_.-]*$, \
+    /usr/bin/docker ^inspect --format [ |A-Za-z\=]*\{\{(json )?\.(State|RestartCount|Name|Created|Image|HostConfig\.RestartPolicy)[A-Za-z.]*\}\}([ |A-Za-z\=]*\{\{(json )?\.(State|RestartCount|Name|Created|Image|HostConfig\.RestartPolicy)[A-Za-z.]*\}\})*[ |A-Za-z\=]*( [A-Za-z0-9][A-Za-z0-9_.-]*)+$, \
+    /usr/bin/docker ^stats --no-stream( -a| --all| --no-trunc| --format [ |A-Za-z\=]*\{\{(json )?\.[A-Za-z][A-Za-z.]*\}\}([ |A-Za-z\=]*\{\{(json )?\.[A-Za-z][A-Za-z.]*\}\})*[ |A-Za-z\=]*)*( [A-Za-z0-9][A-Za-z0-9_.-]*)*$, \
+    /usr/bin/docker ^events( --since [0-9A-Za-z][0-9A-Za-z.\:+-]*| --until [0-9A-Za-z][0-9A-Za-z.\:+-]*| --filter [a-z]+\=[A-Za-z0-9][A-Za-z0-9_.\:/-]*| --format [ |A-Za-z\=]*\{\{(json )?\.[A-Za-z][A-Za-z.]*\}\}([ |A-Za-z\=]*\{\{(json )?\.[A-Za-z][A-Za-z.]*\}\})*[ |A-Za-z\=]*)*$, \
+    /usr/bin/docker ^images( -a| --all| --filter [a-z]+\=[A-Za-z0-9][A-Za-z0-9_.\:/-]*| --format [ |A-Za-z\=]*\{\{(json )?\.[A-Za-z][A-Za-z.]*\}\}([ |A-Za-z\=]*\{\{(json )?\.[A-Za-z][A-Za-z.]*\}\})*[ |A-Za-z\=]*)*$, \
+    /usr/bin/ss -tlnp, \
+    /usr/sbin/pct list, \
+    /usr/sbin/pct ^status [0-9]+$

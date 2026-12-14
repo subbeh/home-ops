@@ -131,6 +131,37 @@
         # Type and key only, plus the comment the line on the vps already has, so it matches.
         line: "{{ (bws_secrets.SEMAPHORE_SSH_PUBLIC_KEY.split()[:2] + ['semaphore']) | join(' ') }}"
 
+    # hermes ops' homelab_look login (docs/services/hermes/safety.md#the-look-tool): a plain user that
+    # reads the journal through its group and does root reads through sudo, so it needs no approval.
+    - name: Create ops' read-only user
+      ansible.builtin.user:
+        name: ops
+        shell: /bin/bash
+        groups: [systemd-journal]
+
+    - name: Create ops' .ssh dir
+      ansible.builtin.file:
+        path: /home/ops/.ssh
+        state: directory
+        owner: ops
+        group: ops
+        mode: "0700"
+
+    - name: Authorize ops' look key
+      ansible.builtin.copy:
+        dest: /home/ops/.ssh/authorized_keys
+        content: "{{ (bws_secrets.OPS_SSH_PUBLIC_KEY.split()[:2] + ['ops']) | join(' ') }}\n"
+        owner: ops
+        group: ops
+        mode: "0600"
+
+    - name: Let ops run root reads only
+      ansible.builtin.copy:
+        src: sudoers-ops
+        dest: /etc/sudoers.d/ops
+        mode: "0440"
+        validate: visudo -cf %s
+
     # For root's interactive shells only: scripts never expand aliases. The marker is the old
     # archive role's, so its block on older Hosts is replaced in place.
     - name: Add the shell aliases to root's .bashrc
