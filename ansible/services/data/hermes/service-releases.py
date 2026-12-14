@@ -4,6 +4,7 @@ Prints the last day's stable GitHub releases, with their notes, of the Services 
 The list comes from the public home-ops repo's main branch on every run, so it follows the
 inventory without a Deploy. It reads GitHub's GraphQL API with default's read-only
 GITHUB_ACTIONS_TOKEN. It always exits 0 and says when GitHub can't be read, so the brief still posts.
+weekly-releases.py imports its functions for the weekly rundown.
 """
 
 import json
@@ -82,7 +83,7 @@ def releases_query(repos):
     return "{ " + " ".join(parts) + " }"
 
 
-def report(services, data, since):
+def report(services, data, since, when="since yesterday", notes_max=NOTES_MAX):
     """`data` holds one r<i> per mapped Service, in order."""
     mapped = [(s, branch(tag)) for s, (repo, tag) in services.items() if repo]
     unknown = [s for s, (repo, _) in services.items() if repo == ""]
@@ -103,11 +104,11 @@ def report(services, data, since):
             if pinned and () < branch(r["tagName"]) < running:  # a patch for an older branch than the one running
                 continue
             notes = (r["description"] or "").strip()
-            if len(notes) > NOTES_MAX:
-                notes = notes[:NOTES_MAX] + "\n[cut, the rest is at the link]"
+            if len(notes) > notes_max:
+                notes = notes[:notes_max] + "\n[cut, the rest is at the link]"
             lines += [f"- {name} {r['tagName']} {r['url']}", textwrap.indent(notes or "no notes", "  > ", lambda _: True)]
     count = sum(l.startswith("- ") for l in lines)
-    out = [f"New releases of your Services since yesterday ({count}):", *lines] if lines else ["New releases of your Services since yesterday: none."]
+    out = [f"New releases of your Services {when} ({count}):", *lines] if lines else [f"New releases of your Services {when}: none."]
     if unknown:
         out.append(f"Not checked, no readable GitHub repo: {', '.join(unknown)}. If it's the wrong repo, add the image to UPSTREAM in home-ops' service-releases.py.")
     if silent:
@@ -115,10 +116,14 @@ def report(services, data, since):
     return out
 
 
+def read_token():
+    env = dict(l.strip().split("=", 1) for l in (DATA / ".env").read_text().splitlines() if "=" in l and l[0] != "#")
+    return env["GITHUB_ACTIONS_TOKEN"].strip('"')
+
+
 def main():
     try:
-        env = dict(l.strip().split("=", 1) for l in (DATA / ".env").read_text().splitlines() if "=" in l and l[0] != "#")
-        token = env["GITHUB_ACTIONS_TOKEN"].strip('"')
+        token = read_token()
         services = upstreams(fetch(token, FILES)["repository"])
         # An hour over the day, so a brief that starts late misses nothing; the skill's ledger stops repeats.
         since = (datetime.now(timezone.utc) - timedelta(hours=25)).strftime("%Y-%m-%dT%H:%M:%SZ")
