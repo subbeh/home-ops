@@ -91,6 +91,8 @@ class Mask(unittest.TestCase):
                 ("login hunter2 ok", "login *** ok"),
                 ("level=info token=abc123 user=x", "level=info token=*** user=x"),
                 ("API_KEY='a b' next", "API_KEY='***' next"),
+                ("PASSPHRASE=abcdef", "PASSPHRASE=***"),
+                ("token: 'abc123'\nport: 80", "token: '***'\nport: 80"),
                 ('{"token": "abc123", "user": "x"}', '{"token": "***", "user": "x"}'),
                 (r'"stdout": "{\"secret\":\"abc123\"}"', r'"stdout": "{\"secret\":\"***\"}"'),
                 (f"session {self.HEX} made", "session *** made"),
@@ -101,7 +103,7 @@ class Mask(unittest.TestCase):
 
     def test_what_a_diagnosis_needs_survives(self):
         for text in ("9f86d081884c whoami Up 3 hours", f"nginx@sha256:{self.HEX * 2}", '{"token": "", "user": "x"}',
-                     "token expired for key 3", "550e8400-e29b-41d4-a716-446655440000",
+                     "token expired for key 3", "invalid token: expired", "token:\n  ttl: 1h", "550e8400-e29b-41d4-a716-446655440000",
                      "2026-12-14T10:00:00.123456789Z GET /healthz 200",
                      "/var/lib/docker/volumes/paperless_data2/_data/Documents/archive"):
             self.assertEqual(homelab.mask(text), text)

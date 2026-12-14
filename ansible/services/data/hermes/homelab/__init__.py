@@ -51,8 +51,10 @@ AVEN_LABEL = "filed-by-ops"
 CONTAINER_NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*")
 TASK_REF = re.compile(r"[A-Z]+-[A-Z0-9]+")
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
-# What Hermes's redactor leaves: a short token= or key= value, also as a JSON field.
-SECRET_FIELD = re.compile(r"""((?:token|key|secret|password)(?:=|\\*["']\s*:\s*))"""
+# What Hermes's redactor leaves: a short token= or key= value, also as a JSON field. After "token: " only a value
+# with a digit counts, so "invalid token: expired" stays readable.
+SECRET_FIELD = re.compile(r"""((?:token|key|secret|password|passphrase)(?:=|\\*["']\s*:\s*)|"""
+                          r"""(?:token|passphrase):[ \t]+(?=\\*["']?[^\s"'\\&;,]*[0-9]))"""
                           r"""(?:(\\*["'])(?!\2).{1,512}?\2|\\*["']?[^\s"'\\&;,]+)""", re.IGNORECASE)
 # Also left: 32 or more hex or base64 characters. A sha256: digest stays, and the case and digit checks spare
 # most paths and names. Ansible prints a newline as \n, so a run may start right after that n.
