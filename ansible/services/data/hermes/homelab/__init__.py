@@ -10,6 +10,7 @@ import json
 import pathlib
 import re
 import socket
+import time
 import urllib.request
 import uuid
 
@@ -21,6 +22,9 @@ SEMAPHORE_TEMPLATE_ID = 1
 SEMAPHORE_HISTORY = "https://semaphore.vps.sbbh.cloud/project/1/history?t="
 # Runs playbooks/host-fix.yaml (setup at the top of services/semaphore.yaml).
 SEMAPHORE_FIX_TEMPLATE = "host-fix"
+# Seconds homelab_fix waits for its run, well under Hermes's 420-second limit on a tool call.
+FIX_WAIT = 120
+FIX_POLL = 3
 # Written by the hermes Deploy from inventory.yml: the vps Services minus semaphore and hermes.
 DEPLOYABLE_FILE = pathlib.Path(__file__).with_name("deployable.json")
 # Written by the same Deploy: every Host in inventory.yml with its Services, minus services_private.
@@ -85,6 +89,14 @@ def tail_output(lines, tail):
     """Semaphore task output rows to their last `tail` lines, without colour codes."""
     text = [ANSI.sub("", row.get("output") or "") for row in lines]
     return "\n".join(text[-tail:])
+
+
+def fix_output(lines):
+    """What host-fix.yaml's "Show the output" task printed, or None when the run ended before it. The
+    command's own lines can't end the match: Ansible prints them escaped or indented."""
+    found = re.search(r"^TASK \[Show the output\][^\n]*\n(.*?)(?=^TASK \[|^PLAY RECAP|\Z)",
+                      tail_output(lines, len(lines)), re.DOTALL | re.MULTILINE)
+    return found and found[1].strip()
 
 
 def summarize_containers(items):
@@ -336,6 +348,31 @@ def fix_description(host, command, reason, repo_change):
             f"Semaphore's history, named after this task's ref, shows how far it got.\n")
 
 
+def wait_for_fix(task_id):
+    """The run's status and output. The command may have run whatever goes wrong here, so a failed read is
+    an unknown result, never an error: ops would run the command again."""
+    try:
+        deadline = time.monotonic() + FIX_WAIT
+        while (status := _semaphore(f"/tasks/{task_id}")["status"]) not in ("success", "error", "stopped"):
+            if time.monotonic() >= deadline:
+                return {"status": status, "next": "Not finished yet, so don't run the command again: follow it with "
+                                                  "homelab_tasks and homelab_task_output."}
+            time.sleep(FIX_POLL)
+        # Semaphore stores the last output lines up to half a second after it ends the run.
+        time.sleep(FIX_POLL)
+        lines = _semaphore(f"/tasks/{task_id}/output")
+    except Exception as e:
+        return {"status": "unknown", "next": f"The run started, but reading it failed ({type(e).__name__}: {e}), so the "
+                                             "result is unknown. Don't run the command again: follow it with "
+                                             "homelab_tasks and homelab_task_output."}
+    output = fix_output(lines)
+    if output is None:
+        return {"status": status, "output": tail_output(lines, 50),
+                "next": "The run ended without a result, so the command may or may not have run: output holds the "
+                        "run's last lines. Look before you run it again."}
+    return {"status": status, "output": output}
+
+
 @_tool
 def fix(params):
     # Runs only after approval; checked again in case the hook isn't registered.
@@ -361,8 +398,8 @@ def fix(params):
             _aven("add_note", ref=ref, body=f"Semaphore didn't confirm the start ({type(e).__name__}: {e}). Unless a "
                                             "result follows, the command didn't run.")
         raise
-    return {"task_id": task.get("id"), "status": task.get("status"), "host": host, "filed": ref,
-            "url": f"{SEMAPHORE_HISTORY}{task.get('id')}"}
+    return {"task_id": task.get("id"), "host": host, "filed": ref, "url": f"{SEMAPHORE_HISTORY}{task.get('id')}",
+            **wait_for_fix(task.get("id"))}
 
 
 @_tool
@@ -435,11 +472,13 @@ TOOLS = [
         ["service"])),
     (fix, _schema("homelab_fix",
         "Run one command on a live Host, as root, or one API call on opnsense. The user approves each call in "
-        "Discord, seeing the exact command, so send one step at a time. It files a high-priority task for the "
-        "user to make the fix permanent in the repo. Returns once the run starts: follow it with homelab_tasks "
-        "and homelab_task_output, and give the user the result and the ref in filed. Never run a command that "
-        "prints secrets, such as env, plain docker inspect or a config backup; docker inspect --format on one "
-        "harmless field, such as the restart policy, is fine.",
+        "Discord, seeing the exact command, so send one change at a time, but put related look_only checks in one "
+        "command. It files a high-priority task for the user to make the fix permanent in the repo. Waits up to 2 "
+        "minutes for the run and returns its output, so don't sleep or read the output again; when the reply has "
+        "next, do what it says. Give the user the result and the ref in filed. To confirm a fix of a Service that "
+        "homelab_status lists, use that, once its checked time is after the fix, not another command. Never run a "
+        "command that prints secrets, such as env, plain docker inspect or a config backup; docker inspect "
+        "--format on one harmless field, such as the restart policy, is fine.",
         {"host": {"type": "string", "description": "One Host in the inventory, e.g. vps, pve-nas or opnsense"},
          "command": {"type": "string", "description": "Bash command, about 230 characters at most. For opnsense "
                                                       "one API call, e.g. POST /api/unbound/service/restart {}; "

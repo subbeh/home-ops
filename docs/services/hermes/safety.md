@@ -88,6 +88,8 @@ The `ops` Profile's `homelab_fix` runs one command on one live Host: as root ove
 - **The card shows the exact command**: Discord's card cuts a plugin's text at 300 characters without saying so and still offers Approve, and Hermes masks what looks like a secret while the original runs. So the tool refuses a command that doesn't fit (about 230 characters), that Hermes would mask or rewrite, or that isn't plain ASCII. After a Hermes bump, check that a long command's card still ends with its last line, such as "Files a high-priority task.".
 - **Every change is recorded**: before the run, the tool files a high-priority task in the `home-ops` inbox with the Host, the reason, the command and the repo change that would make it permanent. When aven can't take it, the fix doesn't run. The playbook adds the outcome as a note, with a link to the output, which stays in Semaphore because it can hold secrets. Later commands of the same fix go on the same task.
 - **Look only**: a command ops marks as changing nothing needs approval too, but files no task. The card says so. Nothing checks the mark, so deny a change that carries it.
+- **The output comes back in the same call**: the tool waits up to 2 minutes for the run, well under the 420 seconds Hermes gives a tool call; time on the approval card doesn't count. A run still going by then, for example queued behind an Auto-deploy, returns its link and says so. When Semaphore can't be read after the start, the tool calls the result unknown instead of failing, so ops doesn't run the command twice.
+- **Fewer cards**: the tool's description tells ops to put related look-only checks in one command, and to confirm a fix with `homelab_status` when Gatus covers the Service.
 - **Live only**: ops never edits the repo, so the next Deploy can undo a fix. The task is what makes it last.
 
 What a fix can break on its way:
@@ -95,7 +97,7 @@ What a fix can break on its way:
 | The fix | What happens |
 |---|---|
 | Restarts Hermes | The run goes on in Semaphore and its result lands on the task. ops' turn ends, so ask it again |
-| Restarts Semaphore, Docker or the vps | The command runs detached from SSH, so a restart of Semaphore doesn't stop it. The run ends without a result, and the task says to look in Semaphore's history |
+| Restarts Semaphore, Docker or the vps | The command runs detached from SSH, so a restart of Semaphore doesn't stop it. The run ends without a result: ops calls it unknown, and the task says to look in Semaphore's history |
 | Breaks aven | The result is retried for a minute, then the run ends red. Until aven is back, ops can't fix anything: Deploy aven or fix it by hand |
 | Cuts off a Host | The run ends red, and the result says the command may still be running |
 | Cuts off OPNsense | Discord and ops stay up, but every home Host is out of their reach. [Getting back in](../../runbooks/opnsense.md#getting-back-in) |

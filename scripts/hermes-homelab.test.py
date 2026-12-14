@@ -118,15 +118,33 @@ class Fix(unittest.TestCase):
             self.calls.append((tool, args))
             return {"list_tasks": {"tasks": self.own}, "create_task": {"task": {"ref": "HO-NEW1"}}}.get(tool, {})
 
-        def semaphore(path, body):
-            if self.run_error:
-                raise self.run_error
-            self.runs.append(body)
-            return {"id": 7, "status": "waiting"}
+        self.statuses = ["waiting", "running", "success"]
+        self.output = ["TASK [Run the command] ***", "changed: [localhost]", "", "TASK [Show the output] ***",
+                       "\x1b[0;32mok: [localhost] => {\x1b[0m", '    "stdout": "gatus\\nTASK [x]"', "}", "",
+                       "TASK [Record the result on the aven task] ***", "ok: [localhost]"]
+
+        def semaphore(path, body=None):
+            if body:
+                if self.run_error:
+                    raise self.run_error
+                self.runs.append(body)
+                return {"id": 7, "status": "waiting"}
+            if path == "/tasks/7/output":
+                return [{"output": line} for line in self.output]
+            self.assertEqual(path, "/tasks/7")
+            status = self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]
+            if isinstance(status, Exception):
+                raise status
+            return {"status": status}
+
+        # Sleeping moves the clock, so a test of the time limit takes no time.
+        clock = [0]
+        fake_time = types.SimpleNamespace(monotonic=lambda: clock[0],
+                                          sleep=lambda s: clock.__setitem__(0, clock[0] + s))
 
         redact = types.SimpleNamespace(redact_approval_display=lambda text: text.replace("hunter2", "***"))
         for patch in (mock.patch.object(homelab, "HOSTS_FILE", hosts), mock.patch.object(homelab, "_aven", aven),
-                      mock.patch.object(homelab, "_semaphore", semaphore),
+                      mock.patch.object(homelab, "_semaphore", semaphore), mock.patch.object(homelab, "time", fake_time),
                       mock.patch.dict(sys.modules, {"agent": types.ModuleType("agent"), "agent.redact": redact})):
             patch.start()
             self.addCleanup(patch.stop)
@@ -203,6 +221,34 @@ class Fix(unittest.TestCase):
             self.assertIn(text, task["description"])
         self.assertEqual((note, body["ref"]), ("add_note", "HO-NEW1"))
         self.assertIn("didn't confirm the start", body["body"])
+
+    def test_returns_the_output_once_the_run_ends(self):
+        out = self.fix()
+        self.assertEqual((out["status"], out["filed"]), ("success", "HO-NEW1"))
+        self.assertEqual(out["output"], 'ok: [localhost] => {\n    "stdout": "gatus\\nTASK [x]"\n}')
+        self.assertNotIn("next", out)
+
+    def test_a_run_past_the_limit_is_still_going(self):
+        self.statuses = ["running"]
+        out = self.fix()
+        self.assertEqual(out["status"], "running")
+        self.assertIn("Not finished yet", out["next"])
+        self.assertIn("t=7", out["url"])
+
+    def test_a_failed_read_is_an_unknown_result_not_an_error(self):
+        self.statuses = ["running", ConnectionRefusedError("restarting")]
+        out = self.fix()
+        self.assertEqual((out["status"], out["filed"]), ("unknown", "HO-NEW1"))
+        self.assertIn("Don't run the command again", out["next"])
+        self.assertIn("t=7", out["url"])
+        self.assertNotIn("error", out)
+        self.assertEqual(len(self.runs), 1)
+
+    def test_a_run_that_ended_before_its_result_says_so(self):
+        self.statuses, self.output = ["error"], ["TASK [Read secrets] ***", "fatal: bws"]
+        out = self.fix()
+        self.assertIn("without a result", out["next"])
+        self.assertIn("fatal: bws", out["output"])
 
     def test_no_run_without_a_task(self):
         self.aven_error = RuntimeError("aven down")
