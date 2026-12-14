@@ -9,7 +9,7 @@ Hermes's [Kanban board](https://hermes-agent.nousresearch.com/docs/user-guide/fe
 
 ## How a goal becomes cards
 
-1. In the Discord home channel, `/thread name:<goal> message:/kanban create --triage "<goal>"` opens a public thread for the goal and creates its root card from inside it ([Goal threads](#goal-threads)).
+1. In the Discord home channel, `/thread name:<goal> message:/kanban create --triage "<goal>"` opens a public thread for the goal and creates its root card from inside it ([Goal threads](#goal-threads)). A brief too long for a Discord message goes in [from the CLI](#starting-a-goal-from-the-cli).
 2. Triage splits the goal into child cards with dependencies: research first, then writing, then review.
 3. After the split, the **orchestrator** owns the root card (`kanban.orchestrator_profile: orchestrator`). It routes each child to a Profile by its description. A child that names no existing Profile goes to researcher (`kanban.default_assignee`).
 4. The gateway's dispatcher starts a worker for each card that is ready, one at a time (`kanban.max_in_progress`: [safety.md](safety.md#resource-limits)). The worker runs as its Profile, does the job and hands in its full notes or deliverable as a markdown file listed in `kanban_complete`'s `artifacts`, for Discord ([Notices in Discord](#notices-in-discord)). Research notes and deliverables are written to the goal's folder in the vault, so they outlive the board ([vault.md](vault.md#what-the-kanban-team-writes)). The card's `result` field goes unused: it reaches neither Discord nor the next worker. A child card's context carries each done parent's summary and `metadata`, each cut short. A card's scratch workspace is deleted when it completes, but Hermes first copies declared artifacts into the card's attachments.
@@ -73,6 +73,34 @@ Each goal gets its own thread, so its notices and result uploads stay out of the
 - Hermes's `/thread` command does both steps at once: it opens the thread, then runs its `message` there as a command.
 - Run it in the home channel. Hermes opens `/thread` without a starter message, which Discord makes a private thread. The bot is denied private threads there ([profiles.md](profiles.md)), so Hermes posts the message in the channel and opens a public thread from it. In other channels the thread is private.
 - Running `/kanban create` inside an existing thread works too.
+
+### Starting a goal from the CLI
+
+A card created from the CLI has no subscription, so its notices go nowhere until you add one.
+
+1. Open a public thread in the home channel and copy its id.
+2. On your machine, create the root card from the brief:
+
+   ```sh
+   ssh vps docker exec -i hermes hermes kanban create '"<title>"' --body-file - --triage < <brief file>
+   ```
+
+3. Right away, subscribe the thread. The cards triage splits off copy the root's subscription, so one added after the split misses them.
+
+   ```sh
+   ssh vps docker exec hermes hermes kanban notify-subscribe <card id> \
+     --platform discord --chat-id <thread id> --thread-id <thread id> --chat-type thread \
+     --parent-chat-id <home channel id> --guild-id <guild id> \
+     --notifier-profile default --delivery-mode notify
+   ```
+
+The home channel id is `DISCORD_HOME_CHANNEL` in [`hermes.yaml`](../../../ansible/services/hermes.yaml). For the guild (server) id, turn on Developer Mode in the Discord client and copy it from the server's menu, or read it from the `delivery_metadata` of an earlier goal's subscription, where it is `scope_id` or `guild_id`:
+
+```sh
+ssh vps docker exec hermes python3 -c "'import sqlite3; [print(*r) for r in sqlite3.connect(\"/opt/data/kanban.db\").execute(\"select delivery_metadata from kanban_notify_subs\")]'"
+```
+
+Confusing part: `--parent-chat-id` and `--guild-id` look optional, but without them the thread matches no Profile route and nothing is delivered. The gateway warns once: `ssh vps docker logs hermes 2>&1 | grep 'kanban notifier'`. Run the same `notify-subscribe` again with both ids on every card that has the broken subscription. It keeps its place in the card's events, so the held notices should then arrive.
 
 ## What a Deploy does to running cards
 
