@@ -77,7 +77,7 @@ The Merge button on Hermes's review card ([services/hermes/safety.md](services/h
 
 A refusal ends the run green, with the reason as a warning: it's an answer, and a red run would have Hermes diagnose it as a failure. A red run means the merge itself failed.
 
-It needs the GitHub secret `RENOVATE_MERGE_TOKEN`, a fine-grained token for this repo only with Contents: write. Set it by hand with `gh secret set`, not through `tfe-admin`: it's in no other place. A merge made with the workflow's own `GITHUB_TOKEN` wouldn't start the Auto-deploy. When the token expires, the runs go red: create a new one and set the secret again.
+It needs the GitHub secret `RENOVATE_MERGE_TOKEN`, a fine-grained token for this repo only with Contents: write. `terraform/tfe-admin` copies it from Bitwarden ([terraform.md](terraform.md)). A merge made with the workflow's own `GITHUB_TOKEN` wouldn't start the Auto-deploy. When the token expires, the runs go red: put a new one in Bitwarden and run `just tf::apply tfe-admin`.
 
 ## Semaphore
 

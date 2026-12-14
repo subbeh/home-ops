@@ -288,10 +288,10 @@
 #      shipped below into ops and default, posts step 26's verdicts as cards with Merge and Skip
 #      buttons in #ops. Merge starts a workflow with the github Key set's token, which needs
 #      Actions: write for it. The token that merges is another one, fine-grained, for this repo
-#      only, with Contents: write, and Hermes never gets it: `gh secret set RENOVATE_MERGE_TOKEN
-#      --repo subbeh/home-ops`. After the Deploy that first copies the plugin, `hermes -p ops
-#      plugins enable renovate-cards` and `hermes plugins enable renovate-cards`, then
-#      `docker restart hermes`.
+#      only, with Contents: write, and in no Key set: store it in BWS as RENOVATE_MERGE_TOKEN, then
+#      `just tf::apply tfe-admin` copies it to GitHub. After the Deploy that first copies the
+#      plugin, `hermes -p ops plugins enable renovate-cards` and `hermes plugins enable
+#      renovate-cards`, then `docker restart hermes`.
 #
 # A Deploy kills running Kanban workers; the fixed hostname below lets their cards requeue
 # (docs/services/hermes/kanban.md). Deploy from main only, after `hermes kanban list`.

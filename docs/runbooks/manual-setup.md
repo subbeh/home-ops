@@ -25,6 +25,7 @@ Secrets reach Secrets Manager through `.bws.yaml`: each key points at a vault it
 - [x] `SEMAPHORE_BWS_ACCESS_TOKEN`: Secrets Manager → Machine accounts → New (`semaphore`) → Projects: Can read on the Service secrets → Access tokens → Create.
 - [x] `TAILSCALE_TERRAFORM_OAUTH_CLIENT_ID` / `_SECRET`: see Tailscale below.
 - [x] `SEMAPHORE_API_TOKEN`: see Semaphore below.
+- [x] `RENOVATE_MERGE_TOKEN`: a fine-grained GitHub token for this repo only with Contents: write, for the merge-renovate workflow ([automation.md](../automation.md#merge-by-card-githubworkflowsmerge-renovateyaml)). Then run `just tf::apply tfe-admin`.
 - [x] `SEMAPHORE_SSH_PUBLIC_KEY`: the public half of the SSH key in Semaphore's Key Store, which `playbooks/hosts.yaml` authorizes on every Debian Host.
 - [x] `OPS_SSH_KEY` / `OPS_SSH_PUBLIC_KEY`: a new SSH key item `home-ops-ro-ssh-key` (ed25519), mapped as `[home-ops-ro-ssh-key, ssh, private]` and `[home-ops-ro-ssh-key, ssh, public]`, for ops' read-only looks ([safety.md](../services/hermes/safety.md#the-look-tool)). Then run `playbooks/hosts.yaml` and Deploy hermes.
 

@@ -1,5 +1,5 @@
 # Creates the VCS-driven workspaces for the other stacks and their secrets, plus the
-# deploy workflow's GitHub secrets, read from Bitwarden Secrets Manager (or, for the
+# workflows' GitHub secrets, read from Bitwarden Secrets Manager (or, for the
 # Tailscale CI client, the tailscale workspace) so nothing is copied by hand. Runs on the laptop
 # (execution mode Local, state in TFC) with `just tf::apply tfe-admin`.
 #
@@ -125,6 +125,18 @@ resource "github_actions_secret" "semaphore_api_token" {
   repository  = "home-ops"
   secret_name = "SEMAPHORE_API_TOKEN"
   value       = data.bitwarden-secrets_secret.semaphore_api_token.value
+}
+
+# Merges the Renovate PRs approved on a Discord card (.github/workflows/merge-renovate.yaml).
+# Fine-grained, this repo only, Contents: write.
+data "bitwarden-secrets_secret" "renovate_merge_token" {
+  id = local.secret_ids["RENOVATE_MERGE_TOKEN"]
+}
+
+resource "github_actions_secret" "renovate_merge_token" {
+  repository  = "home-ops"
+  secret_name = "RENOVATE_MERGE_TOKEN"
+  value       = data.bitwarden-secrets_secret.renovate_merge_token.value
 }
 
 # The tailscale workspace only has its CI client after its first apply, so the

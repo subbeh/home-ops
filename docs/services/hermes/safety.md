@@ -133,5 +133,5 @@ Known limits:
 
 - **The workflow is the guard, not the button**: any Profile with a terminal can read `GITHUB_ACTIONS_TOKEN` and start a merge without a click, and ops has it in its terminal's env. What it can merge that way is a Renovate PR that passes every check in the workflow.
 - **The token covers all the user's repos**: with Actions: write it can start, re-run or cancel workflow runs in any of them. The user accepted that over a second token for this repo only. It can't push or merge anywhere.
-- **`main` has no branch protection**: nothing but the workflow's checks stands between the merge token and `main`. That token is only in GitHub Actions, never in Hermes.
+- **`main` has no branch protection**: nothing but the workflow's checks stands between the merge token and `main`. That token is in Bitwarden and GitHub Actions, and in no Key set, so no Profile's `.env` holds it. A hijacked Profile could still reach it the long way, through ops' Semaphore token: Semaphore's Bitwarden account reads every Service secret ([above](#what-one-profile-can-see-of-another)).
 - **A PR that changes without a new version**, for example when Renovate rebases it or a rebuilt tag moves its digest, isn't reviewed again, so its card answers "the PR changed since the review". Merge it on GitHub.

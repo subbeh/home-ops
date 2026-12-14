@@ -72,7 +72,7 @@ Who holds what, and where it comes from. Everything marked Bitwarden is a Secret
 | `OPS_SSH_KEY` / `_PUBLIC_KEY` | Bitwarden SSH key item → ops' plugin dir in the hermes container; the public half authorized by `playbooks/hosts.yaml` | hermes | Log in to every Debian Host as `ops` for read-only looks ([safety.md](services/hermes/safety.md#the-look-tool)) |
 | `HERMES_OPS_OPNSENSE_KEY` / `_SECRET` (`ops` user) | Bitwarden | Semaphore tasks | Change OPNsense over its API, for ops' live fixes |
 | `SEMAPHORE_API_TOKEN` | Bitwarden → GitHub secret, by `tfe-admin` | deploy workflow | Start and poll Semaphore tasks |
-| `RENOVATE_MERGE_TOKEN` | GitHub secret, set by hand | merge-renovate workflow | Merge Renovate PRs ([automation.md](automation.md#merge-by-card-githubworkflowsmerge-renovateyaml)) |
+| `RENOVATE_MERGE_TOKEN` | Bitwarden → GitHub secret, by `tfe-admin` | merge-renovate workflow | Merge Renovate PRs ([automation.md](automation.md#merge-by-card-githubworkflowsmerge-renovateyaml)) |
 | `HERMES_GITHUB_ACTIONS_TOKEN` | Bitwarden → default's and ops' `.env` in the hermes container | hermes | Read Actions, issues and PRs of the user's repos, and start their workflows, such as merge-renovate ([safety.md](services/hermes/safety.md#the-merge-cards)) |
 | `TS_OAUTH_CLIENT_ID` / `TS_OAUTH_SECRET` (`tag:ci`) | created by the `tailscale` stack → GitHub secrets, by `tfe-admin` | deploy workflow | Join the tailnet; reach only `vps:443` |
 | `TAILSCALE_TERRAFORM_OAUTH_CLIENT_ID` / `_SECRET` | Bitwarden → `tailscale` workspace env, by `tfe-admin` | `tailscale` stack | Write the policy and split DNS, create the CI client |
