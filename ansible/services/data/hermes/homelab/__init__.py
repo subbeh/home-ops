@@ -51,6 +51,13 @@ AVEN_LABEL = "filed-by-ops"
 CONTAINER_NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*")
 TASK_REF = re.compile(r"[A-Z]+-[A-Z0-9]+")
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+# What Hermes's redactor leaves: a short token= or key= value, also as a JSON field.
+SECRET_FIELD = re.compile(r"""((?:token|key|secret|password)(?:=|\\*["']\s*:\s*))"""
+                          r"""(?:(\\*["'])(?!\2).{1,512}?\2|\\*["']?[^\s"'\\&;,]+)""", re.IGNORECASE)
+# Also left: 32 or more hex or base64 characters. A sha256: digest stays, and the case and digit checks spare
+# most paths and names. Ansible prints a newline as \n, so a run may start right after that n.
+LONG_RUN = re.compile(r"(?:(?<![A-Za-z0-9\\])|(?<=\\[nrt]))(?<!sha256:)(?<!SHA256:)(?:[0-9a-fA-F]{32,}(?![A-Za-z0-9])|"
+                      r"(?=[A-Z0-9+/_-]{0,63}[a-z])(?=[A-Za-z+/_-]{0,63}[0-9])(?=(?:[a-z0-9+/_-]{0,63}[A-Z]){4})[A-Za-z0-9+/_-]{32,}=*)")
 
 
 def summarize_statuses(endpoints):
@@ -95,6 +102,14 @@ def tail_output(lines, tail):
     """Semaphore task output rows to their last `tail` lines, without colour codes."""
     text = [ANSI.sub("", row.get("output") or "") for row in lines]
     return "\n".join(text[-tail:])
+
+
+def mask(text):
+    """Raw output without colour codes and whatever looks like a secret, since it goes to the model provider."""
+    from agent.redact import redact_for_egress
+
+    text = redact_for_egress(ANSI.sub("", text), urls=True, keep_phone_numbers=True)
+    return LONG_RUN.sub("***", SECRET_FIELD.sub(r"\1\2***\2", text))
 
 
 def fix_output(lines):
@@ -334,7 +349,8 @@ def tasks(params):
 @_tool
 def task_output(params):
     task_id = int(params["task_id"])
-    return {"task_id": task_id, "output": tail_output(_semaphore(f"/tasks/{task_id}/output"), _int(params, "tail", 200, 1, 2000))}
+    lines = _semaphore(f"/tasks/{task_id}/output")
+    return {"task_id": task_id, "output": mask(tail_output(lines, _int(params, "tail", 200, 1, 2000)))}
 
 
 @_tool
@@ -370,13 +386,14 @@ def wait_for_fix(task_id):
         # Semaphore stores the last output lines up to half a second after it ends the run.
         time.sleep(FIX_POLL)
         lines = _semaphore(f"/tasks/{task_id}/output")
+        result = fix_output(lines)
+        output = mask(tail_output(lines, 50) if result is None else result)
     except Exception as e:
         return {"status": "unknown", "next": f"The run started, but reading it failed ({type(e).__name__}: {e}), so the "
                                              "result is unknown. Don't run the command again: follow it with "
                                              "homelab_tasks and homelab_task_output."}
-    output = fix_output(lines)
-    if output is None:
-        return {"status": status, "output": tail_output(lines, 50),
+    if result is None:
+        return {"status": status, "output": output,
                 "next": "The run ended without a result, so the command may or may not have run: output holds the "
                         "run's last lines. Look before you run it again."}
     return {"status": status, "output": output}
@@ -404,8 +421,9 @@ def look(params):
     except subprocess.TimeoutExpired:
         raise TimeoutError(f"no end after {LOOK_TIMEOUT} s: bound it, e.g. docker logs --tail, journalctl -n, "
                            "docker events --until") from None
-    return {"host": host, "exit": run.returncode, "stdout": ANSI.sub("", run.stdout)[-LOOK_CHARS:],
-            "stderr": run.stderr[-LOOK_CHARS:]}
+    # Masked before the last cut, which could otherwise split a secret so that its rest no longer looks like one.
+    stdout, stderr = (mask(s[-2 * LOOK_CHARS:])[-LOOK_CHARS:] for s in (run.stdout, run.stderr))
+    return {"host": host, "exit": run.returncode, "stdout": stdout, "stderr": stderr}
 
 
 @_tool
@@ -470,7 +488,8 @@ def container_logs(params):
     if not CONTAINER_NAME.fullmatch(name):
         raise ValueError(f"not a container name: {name!r}")
     tail = _int(params, "tail", 100, 1, 1000)
-    return {"name": name, "logs": demux_logs(_docker(f"/containers/{name}/logs?stdout=1&stderr=1&timestamps=1&tail={tail}"))}
+    logs = demux_logs(_docker(f"/containers/{name}/logs?stdout=1&stderr=1&timestamps=1&tail={tail}"))
+    return {"name": name, "logs": mask(logs)}
 
 
 def _schema(name, description, properties=None, required=None):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Self-test for the hermes homelab plugin's response parsing, Deploy and fix gates and task filing. Run with `just docs-test`.
+# Self-test for the hermes homelab plugin's response parsing, secret mask, Deploy and fix gates and task filing. Run with `just docs-test`.
 import importlib.util
 import json
 import pathlib
@@ -15,6 +15,11 @@ _path = pathlib.Path(__file__).resolve().parent.parent / "ansible/services/data/
 _spec = importlib.util.spec_from_file_location("homelab", _path)
 homelab = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(homelab)
+
+# Stands in for Hermes's redactor, which masks vendor tokens, logins in URLs and the like.
+REDACT = types.SimpleNamespace(redact_approval_display=lambda text: text.replace("hunter2", "***"),
+                               redact_for_egress=lambda text, **kwargs: text.replace("hunter2", "***"))
+HERMES = {"agent": types.ModuleType("agent"), "agent.redact": REDACT}
 
 
 def frame(stream, text):
@@ -70,6 +75,43 @@ class Docker(unittest.TestCase):
     def test_bad_name_refused_before_any_request(self):
         out = json.loads(homelab.container_logs({"name": "../info"}))
         self.assertIn("not a container name", out["error"])
+
+
+class Mask(unittest.TestCase):
+    HEX = "9f86d081884c7d659a2feaa0c55ad015"
+    BASE64 = "q7Zt0aKx9vLm3RbYw2Hc8NfPe5Ud1GsJ4ToXi6VkAqE="
+
+    def setUp(self):
+        patch = mock.patch.dict(sys.modules, HERMES)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_secrets(self):
+        for text, masked in (
+                ("login hunter2 ok", "login *** ok"),
+                ("level=info token=abc123 user=x", "level=info token=*** user=x"),
+                ("API_KEY='a b' next", "API_KEY='***' next"),
+                ('{"token": "abc123", "user": "x"}', '{"token": "***", "user": "x"}'),
+                (r'"stdout": "{\"secret\":\"abc123\"}"', r'"stdout": "{\"secret\":\"***\"}"'),
+                (f"session {self.HEX} made", "session *** made"),
+                (f"\x1b[32m{self.HEX}\x1b[0m", "***"),
+                (rf'"stdout": "one\n{self.HEX}\n{self.BASE64}"', r'"stdout": "one\n***\n***"'),
+                (f"admin login: {self.BASE64}", "admin login: ***")):
+            self.assertEqual(homelab.mask(text), masked)
+
+    def test_what_a_diagnosis_needs_survives(self):
+        for text in ("9f86d081884c whoami Up 3 hours", f"nginx@sha256:{self.HEX * 2}", '{"token": "", "user": "x"}',
+                     "token expired for key 3", "550e8400-e29b-41d4-a716-446655440000",
+                     "2026-12-14T10:00:00.123456789Z GET /healthz 200",
+                     "/var/lib/docker/volumes/paperless_data2/_data/Documents/archive"):
+            self.assertEqual(homelab.mask(text), text)
+
+    def test_container_logs_and_task_output_are_masked(self):
+        rows = [{"output": "token=abc123"}]
+        with mock.patch.object(homelab, "_docker", lambda path: frame(1, "token=abc123\n")), \
+                mock.patch.object(homelab, "_semaphore", lambda path: rows):
+            self.assertEqual(json.loads(homelab.container_logs({"name": "gatus"}))["logs"], "token=***\n")
+            self.assertEqual(json.loads(homelab.task_output({"task_id": 1}))["output"], "token=***")
 
 
 class Deploy(unittest.TestCase):
@@ -152,10 +194,9 @@ class Fix(unittest.TestCase):
         fake_time = types.SimpleNamespace(monotonic=lambda: clock[0],
                                           sleep=lambda s: clock.__setitem__(0, clock[0] + s))
 
-        redact = types.SimpleNamespace(redact_approval_display=lambda text: text.replace("hunter2", "***"))
         for patch in (mock.patch.object(homelab, "HOSTS_FILE", hosts), mock.patch.object(homelab, "_aven", aven),
                       mock.patch.object(homelab, "_semaphore", semaphore), mock.patch.object(homelab, "time", fake_time),
-                      mock.patch.dict(sys.modules, {"agent": types.ModuleType("agent"), "agent.redact": redact})):
+                      mock.patch.dict(sys.modules, HERMES)):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -238,6 +279,12 @@ class Fix(unittest.TestCase):
         self.assertEqual(out["output"], 'ok: [localhost] => {\n    "stdout": "gatus\\nTASK [x]"\n}')
         self.assertNotIn("next", out)
 
+    def test_output_is_masked_with_or_without_a_result(self):
+        self.output[5] = '    "stdout": "token=abc123"'
+        self.assertIn('"stdout": "token=***"', self.fix()["output"])
+        self.statuses, self.output = ["error"], ["fatal: token=abc123"]
+        self.assertEqual(self.fix()["output"], "fatal: token=***")
+
     def test_a_run_past_the_limit_is_still_going(self):
         self.statuses = ["running"]
         out = self.fix()
@@ -290,14 +337,15 @@ class Look(unittest.TestCase):
         config = pathlib.Path(tmp.name, "config")
         config.write_text("Host vps\n  HostName vps.ts.net\nHost nas-svc\n  HostName 10.0.0.2\nHost *\n  User ops\n")
         self.runs, self.timeout = [], False
+        self.stdout, self.stderr = "\x1b[32mwhoami\x1b[0m Exited (2)\n", ""
 
         def run(args, **kwargs):
             if self.timeout:
                 raise homelab.subprocess.TimeoutExpired(args, kwargs["timeout"])
             self.runs.append(args)
-            return types.SimpleNamespace(returncode=0, stdout="\x1b[32mwhoami\x1b[0m Exited (2)\n", stderr="")
+            return types.SimpleNamespace(returncode=0, stdout=self.stdout, stderr=self.stderr)
 
-        for patch in (mock.patch.object(homelab, "SSH_CONFIG", config),
+        for patch in (mock.patch.object(homelab, "SSH_CONFIG", config), mock.patch.dict(sys.modules, HERMES),
                       mock.patch.object(homelab.subprocess, "run", run)):
             patch.start()
             self.addCleanup(patch.stop)
@@ -309,6 +357,11 @@ class Look(unittest.TestCase):
         self.assertIsNone(homelab.gate("homelab_look", {"host": "nas-svc", "command": "sudo docker ps -a"}))
         self.assertEqual(self.look(), {"host": "nas-svc", "exit": 0, "stdout": "whoami Exited (2)\n", "stderr": ""})
         self.assertEqual(self.runs, [["ssh", "-F", str(homelab.SSH_CONFIG), "nas-svc", "sudo docker ps -a"]])
+
+    def test_a_secret_split_by_the_length_limit_stays_masked(self):
+        self.stdout = self.stderr = "token=" + "a1" * 20 + "\n" + "x " * (homelab.LOOK_CHARS // 2 - 10)
+        out = self.look()
+        self.assertNotIn("a1", out["stdout"] + out["stderr"])
 
     def test_refuses_a_host_without_a_login(self):
         for host in ("opnsense", "*", "-oProxyCommand=x", None, ["vps"]):

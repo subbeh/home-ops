@@ -89,7 +89,7 @@ The `ops` Profile's `homelab_look` runs one command on a Debian Host over SSH, s
 
 What it doesn't stop, which the user accepted over a login limited to the sudo list:
 
-- **Plain user**: the login reads every file any user can read, and some Hosts have readable files that hold secrets. What ops reads goes to its model provider and can end up in Discord; ops is told never to print secrets, and nothing masks them.
+- **Plain user**: the login reads every file any user can read, and some Hosts have readable files that hold secrets. What ops reads goes to its model provider and can end up in Discord; ops is told never to print secrets, and the tool [masks](profiles.md#the-homelab-plugin) only what looks like one.
 - **Other Profiles**: any Profile's terminal can read it, as with the Semaphore token above, and use the login outside the tool.
 
 ## The fix tool
