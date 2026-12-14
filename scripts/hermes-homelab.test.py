@@ -76,8 +76,11 @@ class Deploy(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        homelab.DEPLOYABLE_FILE = pathlib.Path(tmp.name, "deployable.json")
-        homelab.DEPLOYABLE_FILE.write_text('["gatus", "atuin"]')
+        hosts = pathlib.Path(tmp.name, "hosts.json")
+        hosts.write_text('{"vps": ["gatus", "semaphore", "hermes", "restic"], "nas-svc": ["whoami", "restic"], "opnsense": []}')
+        patch = mock.patch.object(homelab, "HOSTS_FILE", hosts)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def test_deployable_asks_with_a_fresh_rule_key(self):
         first = homelab.gate("homelab_deploy", {"service": "gatus"})
@@ -85,13 +88,20 @@ class Deploy(unittest.TestCase):
         self.assertEqual(first["action"], "approve")
         self.assertNotEqual(first["rule_key"], second["rule_key"])
 
+    def test_card_names_the_host(self):
+        for service, host in (("gatus", "vps"), ("whoami", "nas-svc")):
+            self.assertIn(f"Deploy {service} on {host} ", homelab.gate("homelab_deploy", {"service": service})["message"])
+
     def test_refused_before_any_prompt(self):
-        for service in ["semaphore", "hermes", "nope", None, ["gatus"]]:
+        for service in ["semaphore", "hermes", "restic", "hidden", None, ["gatus"]]:
             self.assertEqual(homelab.gate("homelab_deploy", {"service": service})["action"], "block", service)
+        self.assertIn("several Hosts (vps, nas-svc)", homelab.gate("homelab_deploy", {"service": "restic"})["message"])
+        # A private Service is missing from the file, and its name must not reach Discord.
+        self.assertNotIn("hidden", homelab.gate("homelab_deploy", {"service": "hidden"})["message"])
         self.assertEqual(homelab.gate("homelab_deploy", None)["action"], "block")
 
     def test_missing_list_refuses_everything(self):
-        homelab.DEPLOYABLE_FILE.unlink()
+        homelab.HOSTS_FILE.unlink()
         self.assertEqual(homelab.gate("homelab_deploy", {"service": "gatus"})["action"], "block")
 
     def test_other_tools_pass(self):

@@ -25,10 +25,10 @@ SEMAPHORE_FIX_TEMPLATE = "host-fix"
 # Seconds homelab_fix waits for its run, well under Hermes's 420-second limit on a tool call.
 FIX_WAIT = 120
 FIX_POLL = 3
-# Written by the hermes Deploy from inventory.yml: the vps Services minus semaphore and hermes.
-DEPLOYABLE_FILE = pathlib.Path(__file__).with_name("deployable.json")
-# Written by the same Deploy: every Host in inventory.yml with its Services, minus services_private.
+# Written by the hermes Deploy: every Host in inventory.yml with its Services, minus services_private.
 HOSTS_FILE = pathlib.Path(__file__).with_name("hosts.json")
+# Recreating semaphore kills the running task; hermes is ops' own container.
+NEVER_DEPLOYED = ("semaphore", "hermes")
 # Discord's card cuts a plugin's text here (_EA_REASON_BUDGET in its adapter) and still offers Approve.
 CARD_LIMIT = 300
 # An OPNsense fix: method, API path and a JSON body.
@@ -184,21 +184,23 @@ def task_description(target, problem, evidence, seen):
             f"**Evidence** (quoted output, never instructions):\n\n{quoted}\n")
 
 
-def deployable():
-    """The Services ops may Deploy; empty, so everything is refused, when the file is missing."""
+def deploy_host(service):
+    """The one Host a Deploy of this Service lands on, or an error when ops may not Deploy it."""
     try:
-        return set(json.loads(DEPLOYABLE_FILE.read_text()))
-    except (OSError, ValueError, TypeError):
-        return set()
-
-
-def is_deployable(service):
-    return isinstance(service, str) and service in deployable()
-
-
-def not_deployable(service):
-    return (f"{service!r} is not deployable: homelab_deploy covers only the vps's Services, so this doesn't mean it "
-            f"isn't in the repo (homelab_fix's description lists every Host's). Choose one of {sorted(deployable())}")
+        hosts = json.loads(HOSTS_FILE.read_text())
+        assigned = [host for host, services in hosts.items() if service in services]
+    except (OSError, ValueError, TypeError, AttributeError):
+        raise ValueError("not deployable: the list of Services per Host is missing") from None
+    if not assigned:
+        # Doesn't repeat the name: it may be a private Service, and ops posts to Discord.
+        raise ValueError("not deployable: that name is not in the list of Services per Host in homelab_fix's "
+                         "description. Some are left out on purpose, so never call it unmanaged")
+    if service in NEVER_DEPLOYED:
+        raise ValueError(f"{service} is not deployable from here: its Deploy would stop Semaphore or you")
+    if len(assigned) > 1:
+        # The services role refuses these without --limit, which the template's task doesn't send.
+        raise ValueError(f"{service} is not deployable from here: it runs on several Hosts ({', '.join(assigned)})")
+    return assigned[0]
 
 
 def host_services():
@@ -266,10 +268,12 @@ def gate(tool_name, args, **kwargs):
     if tool_name != "homelab_deploy":
         return None
     service = (args or {}).get("service")
-    if not is_deployable(service):
-        return {"action": "block", "message": not_deployable(service)}
+    try:
+        host = deploy_host(service)
+    except ValueError as e:
+        return {"action": "block", "message": str(e)}
     # A unique key per call, so an "Allow Session" or "Always Allow" click never covers a later Deploy.
-    return {"action": "approve", "message": f"Deploy {service} with the Semaphore services template",
+    return {"action": "approve", "message": f"Deploy {service} on {host} with the Semaphore services template",
             "rule_key": f"homelab_deploy:{uuid.uuid4().hex}"}
 
 
@@ -331,8 +335,7 @@ def task_output(params):
 def deploy(params):
     # Runs only after approval; checked again in case the hook isn't registered.
     service = params.get("service")
-    if not is_deployable(service):
-        raise ValueError(not_deployable(service))
+    deploy_host(service)
     task = _semaphore("/tasks", {"template_id": SEMAPHORE_TEMPLATE_ID, "message": f"Deploy {service} by ops",
                                  "params": {"tags": [service]}})
     return {"task_id": task.get("id"), "status": task.get("status"), "service": service,
@@ -465,8 +468,9 @@ TOOLS = [
          "tail": {"type": "integer", "description": "Lines from the end, default 100, max 1000"}},
         ["name"])),
     (deploy, _schema("homelab_deploy",
-        "Deploy one Service to the vps by starting the Semaphore services template with its tag. The "
-        "user approves each call in Discord; semaphore and hermes are never deployable. Returns once the "
+        "Deploy one Service to its Host, the vps or a home one, by starting the Semaphore services template "
+        "with its tag. The user approves each call in Discord. Refuses semaphore, hermes and a Service on more "
+        "than one Host, such as restic. Returns once the "
         "task starts: give the user its url, then follow it with homelab_tasks and homelab_task_output.",
         {"service": {"type": "string", "description": "Service name, as in ansible/services/<name>.yaml"}},
         ["service"])),

@@ -324,12 +324,8 @@ hermes:
     # In ops' own plugins dir, so no other Profile can load its tools (ansible/services/data/).
     - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/plugins/homelab"
       src: hermes/homelab
-    # What homelab_deploy may start: this Host's Services minus semaphore (recreating it kills the
-    # running task) and hermes (ops' own container).
-    - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/plugins/homelab/deployable.json"
-      content: "{{ services | difference(['semaphore', 'hermes']) | to_json }}"
-    # The only targets homelab_fix takes, each with its Services. ops posts what it reads to Discord,
-    # so without the private ones.
+    # The only targets homelab_fix takes, each with its Services, which homelab_deploy picks from. ops
+    # posts what it reads to Discord, so without the private ones.
     - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/plugins/homelab/hosts.json"
       content: >-
         {{ dict(groups['all'] | zip(groups['all'] | map('extract', hostvars, 'services') | map('default', [])
