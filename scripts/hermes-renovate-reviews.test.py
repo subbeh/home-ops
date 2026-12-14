@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+# Self-test for the hermes renovate-reviews pre-check: which PRs it prints, and when again. Run with `just docs-test`.
+import base64
+import contextlib
+import importlib
+import io
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+# The script's dir is copied to the vps as-is, so keep __pycache__ out of it.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "ansible/services/data/hermes"))
+rr = importlib.import_module("renovate-reviews")
+
+
+def pr(number, change, automerge="Disabled by config. Please merge this manually.", login="renovate[bot]"):
+    body = (f"| Package | Change |\n|---|---|\n| [app](https://x/app) | {change} |\n\n---\n\n### Release Notes\n\n"
+            f"Drops [`OLD_VAR`](https://x/1)\n\n---\n\n### Configuration\n\n🚦 **Automerge**: {automerge}\n")
+    return {"number": number, "title": f"update {number}", "html_url": f"https://x/pull/{number}", "user": {"login": login}, "body": body}
+
+
+class Main(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.seen = pathlib.Path(tmp.name) / "seen.json"
+
+    def run_main(self, *prs):
+        def get(path):
+            if path.startswith("/pulls?"):
+                return json.dumps(prs)
+            if path.startswith("/contents/"):
+                return json.dumps({"content": base64.b64encode(b"OLD_VAR: 1").decode()})
+            return json.dumps([{"filename": "ansible/services/app.yaml", "patch": "+image: app:2"}])
+
+        out = io.StringIO()
+        with mock.patch.object(rr.failures, "get", get), mock.patch.object(rr, "SEEN", self.seen), contextlib.redirect_stdout(out):
+            rr.main()
+        *text, gate = out.getvalue().splitlines()
+        return "\n".join(text), json.loads(gate)["wakeAgent"]
+
+    def test_prints_only_manual_renovate_prs(self):
+        text, wake = self.run_main(pr(1, "`1.0` → `2.0`"), pr(2, "`1.0` → `1.1`", "Enabled."), pr(3, "`1.0` → `2.0`", login="stranger"))
+        self.assertTrue(wake)
+        self.assertEqual([l for l in text.splitlines() if l.startswith("# PR")], ["# PR 1: update 1"])
+        for part in ("Drops [`OLD_VAR`]\n", "+image: app:2", "OLD_VAR: 1"):
+            self.assertIn(part, text)
+        self.assertNotIn("Automerge", text)
+
+    def test_reviews_again_only_for_a_new_version(self):
+        self.run_main(pr(1, "`1.0` → `2.0`"), pr(2, " → `651adb4`"))
+        self.assertEqual(self.run_main(pr(1, "`1.0` → `2.0`"), pr(2, " → `5e00373`")), ("", False))
+        text, wake = self.run_main(pr(1, "`1.0` → `2.1`"), pr(2, " → `5e00373`"))
+        self.assertTrue(wake)
+        self.assertIn("# PR 1:", text)
+        self.assertNotIn("# PR 2:", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
