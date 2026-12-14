@@ -62,6 +62,8 @@ The job runs with `--no-agent` and posts through `hermes send`, so it makes no m
 
 Confusing part: the review count groups cards by their goal's thread, so a goal started in a channel rather than a thread isn't counted, and the spend figure inherits Langfuse's off-peak prices ([profiles.md](profiles.md#models-and-costs)).
 
+The [morning brief](profiles.md#cron-jobs) covers what these alerts don't: each day it names every blocked card, and every card that hasn't moved for over a day.
+
 ## Goal threads
 
 Each goal gets its own thread, so its notices and result uploads stay out of the channel.

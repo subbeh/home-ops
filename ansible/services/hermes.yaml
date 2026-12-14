@@ -110,6 +110,7 @@
 #      `hermes cron edit <id> --script go-usage.py`. Its PR and issue lines come from
 #      github-updates.py, and its self-hosting news from service-releases.py, both shipped below,
 #      which the skill runs in the terminal; they read the github Key set from default's .env.
+#      Its Kanban lines come from kanban-board.py, shipped and run the same way; it needs no key.
 #  14. Auxiliary models, every Profile (docs/services/hermes/profiles.md): on `auto` they use the
 #      Profile's main model. For each Profile and each of compression, title_generation, approval
 #      and background_review, `hermes -p <name> config set auxiliary.<task>.provider opencode-go`
@@ -400,6 +401,8 @@ hermes:
       src: hermes/go-usage.py
     - dest: "{{ services_data_dir }}/hermes/data/scripts/github-updates.py"
       src: hermes/github-updates.py
+    - dest: "{{ services_data_dir }}/hermes/data/scripts/kanban-board.py"
+      src: hermes/kanban-board.py
     - dest: "{{ services_data_dir }}/hermes/data/scripts/service-releases.py"
       src: hermes/service-releases.py
     - dest: "{{ services_data_dir }}/hermes/data/scripts/weekly-releases.py"
