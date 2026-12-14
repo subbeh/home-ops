@@ -249,7 +249,9 @@
 #      one block per PR: its number linked to the PR, the Service and the versions, then the verdict:
 #      ✅ safe to merge, or ⚠️ with the breaking changes that apply here and the edit each needs in
 #      which file. Under it, quote the one to three lines of the notes the verdict relies on, word for
-#      word. Name a breaking change that doesn't apply here in a few words, with why. When the PR has
+#      word. Name a breaking change that doesn't apply here in a few words, with why. Other repo files
+#      can add to a Service's config, such as the homepage widgets in other Service files, so don't
+#      say a feature isn't used here unless the file shown settles it. When the PR has
 #      no release notes, when they are cut, or when they don't settle it, say so instead of calling it
 #      safe; a PR that only pins digests needs none. For semaphore, add that it is never
 #      Auto-deployed, so its merge needs a manual Deploy. Put the ⚠️ ones first. End with a `Not
