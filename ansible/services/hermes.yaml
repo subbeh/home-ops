@@ -43,7 +43,8 @@
 #      orchestrator's SOUL.md names it on the cards it adds), else a parent's or their own recent
 #      card's for the goal, else a new one. shortcut: parallel research cards can still pick two
 #      folders, upgrade when Hermes lets config extend the decomposer prompt. The reviewer's report
-#      stays in the scratch workspace, out of the vault.
+#      stays in the scratch workspace, out of the vault. The writer's deliverable and the reviewer's
+#      report each end with a `Not checked:` line naming what nobody verified (user-approved).
 #   6. Langfuse prices (docs/services/hermes/profiles.md): Hermes sends no cost for opencode-go, so
 #      each model gets a Langfuse model definition (Settings > Models, match
 #      `(?i)^(opencode-go/)?<model>$`) at the off-peak rates on https://opencode.ai/docs/go/, with
@@ -63,6 +64,11 @@
 #      `hermes -p ops tools disable --platform discord web browser`, and the same for `--platform
 #      cron`: ops will hold Deploy power, so no web page reaches its context. In default's config.yaml, `gateway.profile_routes`
 #      sends #ops (`platform: discord`, `chat_id: "1567034921732808805"`) and its threads to ops.
+#      ops' SOUL.md (user-approved) takes every claim about live state from a homelab tool call made
+#      for that message, since ops repeated earlier readings as current, and ends status answers and
+#      reports with a `Not checked:` line. In chat only: a cron run must answer exactly [SILENT].
+#      default's SOUL.md (user-approved) sends questions about the vps to #ops: it sees only its own
+#      container, and once reported that as the whole Host.
 #   9. homelab plugin, ops Profile only (docs/services/hermes/profiles.md): after the Deploy that
 #      first copies it, `hermes -p ops plugins enable homelab`, then `docker restart hermes`.
 #  10. ops cron job actions-failures (docs/services/hermes/profiles.md): every 15 min the
