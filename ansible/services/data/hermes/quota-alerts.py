@@ -119,27 +119,33 @@ def check_rounds(db, seen):
             seen["rounds"][thread] = rounds
 
 
-def hourly_spend():
-    """Dollars per model over the last hour, or None when Langfuse is unreachable."""
-    keys = dict(l.strip().split("=", 1) for l in (DATA / ".env").read_text().splitlines() if "=" in l and l[0] != "#")
+def langfuse_keys():
+    return dict(l.strip().split("=", 1) for l in (DATA / ".env").read_text().splitlines() if "=" in l and l[0] != "#")
+
+
+def langfuse(path, params, keys):
     token = f"{keys['HERMES_LANGFUSE_PUBLIC_KEY'].strip(chr(34))}:{keys['HERMES_LANGFUSE_SECRET_KEY'].strip(chr(34))}"
-    now = datetime.now(timezone.utc)
-    query = urllib.parse.urlencode(
-        {
-            "type": "GENERATION",
-            "fromStartTime": (now - timedelta(hours=1)).isoformat(),
-            "toStartTime": now.isoformat(),
-            "fields": "core,basic,usage,model,metadata",
-            "limit": 1000,  # far above an hour's generations; one worker runs at a time
-        }
-    )
     req = urllib.request.Request(
-        f"https://cloud.langfuse.com/api/public/v2/observations?{query}",
+        f"https://cloud.langfuse.com/api/public/{path}?{urllib.parse.urlencode(params)}",
         headers={"Authorization": "Basic " + base64.b64encode(token.encode()).decode()},
     )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.load(resp)
+
+
+def hourly_spend():
+    """Dollars per model over the last hour, or None when Langfuse is unreachable."""
+    keys = langfuse_keys()  # outside the try: a missing .env isn't Langfuse being down
+    now = datetime.now(timezone.utc)
+    params = {
+        "type": "GENERATION",
+        "fromStartTime": (now - timedelta(hours=1)).isoformat(),
+        "toStartTime": now.isoformat(),
+        "fields": "core,basic,usage,model,metadata",
+        "limit": 1000,  # far above an hour's generations; one worker runs at a time
+    }
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            observations = json.load(resp)["data"]
+        observations = langfuse("v2/observations", params, keys)["data"]
     except OSError as e:
         if isinstance(e, urllib.error.HTTPError) and e.code < 500:
             raise  # a bad or expired key: fail the job, so Hermes posts the error
