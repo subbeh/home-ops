@@ -131,6 +131,8 @@ Cron scripts get a scrubbed env, so `GITHUB_ACTIONS_TOKEN` (the `github` Key set
 
 `plan-day` and `wrap-up` follow the personal day in USER.md (06:30-21:00, every day: the tasks are for life outside work), with `plan-day` 15 minutes after the morning brief. Each opens with the skill's first question, and `cron.mirror_delivery` in the default Profile's `config.yaml` makes a reply to it continue with that message in context. To move them, tell Hermes the new day: a MEMORY.md entry tells it to edit both jobs' schedules to match, outside quiet hours.
 
+**Memory between runs**: each cron run is a fresh session, and what carries over goes through the vault's [ledger](vault.md#hermess-own-notes) and aven. Hermes's own options for it stay off. `--continuity` would show `morning-brief` its previous post, but the ledger already stops repeated stories, over weeks rather than one day. `context_from` would hand `wrap-up` only `plan-day`'s opening question, since the picks come in the replies; `wrap-up` finds them in aven as tasks due today.
+
 `vault-nightly` and `vault-weekly` run after wrap-up and outside DeepSeek's peak hours, which bill double. Each job's `enabled_toolsets` is only `file` and `session_search`: nobody is there to answer an approval at 00:15. Both have `--workdir /vault` and `--deliver local`, so their answer stays in `hermes cron runs` and only a failure posts, to the home channel. The nightly pass browses the 10 newest sessions, more than any day so far has had.
 
 ## What Profiles share, and what they don't
