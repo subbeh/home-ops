@@ -3,7 +3,7 @@
 Prints each open Renovate PR that waits for a manual merge and wasn't reviewed at this version yet:
 its release notes, its diff and the Service files it changes, for the model to judge without tools.
 The last line is the wake gate: {"wakeAgent": false} when there is nothing new. A failure makes
-Hermes post the error.
+Hermes post the error. It also writes which of them the renovate-cards plugin gives a Merge card.
 """
 
 import base64
@@ -21,6 +21,10 @@ MANUAL = "🚦 **Automerge**: Disabled"
 NOTES_MAX = 30000
 # PR number: the versions reviewed, next to this script in the Profile's scripts dir.
 SEEN = Path(__file__).with_suffix(".seen.json")
+# PR number: title, link and reviewed commit, read by the renovate-cards plugin.
+CARDS = Path(__file__).with_suffix(".cards.json")
+# What .github/workflows/merge-renovate.yaml merges; the rest gets no card, since its Merge would always be refused.
+MERGEABLE = re.compile(r"ansible/services/(?!(?:semaphore|hermes)\.yaml)[^/]+\.yaml")
 
 
 def versions(body):
@@ -41,13 +45,16 @@ def notes(body):
 
 
 def report(pr):
+    """Prints the PR; true when the merge workflow takes it."""
     print(f"# PR {pr['number']}: {pr['title']}\n{pr['html_url']}\n\n{notes(pr['body'])}\n")
-    for file in json.loads(failures.get(f"/pulls/{pr['number']}/files?per_page=100")):
+    files = json.loads(failures.get(f"/pulls/{pr['number']}/files?per_page=100"))
+    for file in files:
         path = file["filename"]
         print(f"## Diff of {path}\n{file.get('patch', '(no diff)')}\n")
         if path.startswith("ansible/services/"):
             text = base64.b64decode(json.loads(failures.get(f"/contents/{path}?ref=main"))["content"]).decode()
             print(f"## {path} on main\n{text}\n")
+    return all(MERGEABLE.fullmatch(file["filename"]) for file in files)
 
 
 def main():
@@ -55,8 +62,8 @@ def main():
     prs = {str(p["number"]): p for p in manual_prs()}
     current = {n: versions(p["body"]) for n, p in prs.items()}
     new = [n for n in prs if seen.get(n) != current[n]]
-    for n in new:
-        report(prs[n])
+    cards = [n for n in new if report(prs[n])]
+    CARDS.write_text(json.dumps({n: {"title": prs[n]["title"], "url": prs[n]["html_url"], "head": prs[n]["head"]["sha"]} for n in cards}))
     # shortcut: a model call that fails after this loses its PRs' review, delete the seen file to redo all open ones.
     SEEN.write_text(json.dumps(current))
     print(json.dumps({"wakeAgent": bool(new)}))

@@ -68,4 +68,5 @@ docs-test:
     python3 -I {{ justfile_directory() }}/scripts/hermes-weekly-releases.test.py
     python3 -I {{ justfile_directory() }}/scripts/hermes-actions-failures.test.py
     python3 -I {{ justfile_directory() }}/scripts/hermes-renovate-reviews.test.py
+    python3 -I {{ justfile_directory() }}/scripts/hermes-renovate-cards.test.py
     python3 -I {{ justfile_directory() }}/scripts/qbittorrent-port-forward.test.py

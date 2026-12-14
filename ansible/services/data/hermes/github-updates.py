@@ -4,7 +4,7 @@ Prints the user's open GitHub PRs, authored or assigned, each with its
 draft, review, checks and conflict state, and what someone else did on it in the last 24 hours:
 reviews, comments and commits. Then the issues they created or are assigned to that
 someone else commented on, closed or reopened in the last 24 hours. The brief copies both. It
-reads GitHub's GraphQL search with default's read-only GITHUB_ACTIONS_TOKEN. It always exits 0
+reads GitHub's GraphQL search with default's GITHUB_ACTIONS_TOKEN. It always exits 0
 and says when GitHub can't be read, so the brief still posts.
 """
 

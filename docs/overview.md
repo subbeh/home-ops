@@ -1,6 +1,7 @@
 ---
 covers:
   - .github/workflows/deploy.yaml
+  - .github/workflows/merge-renovate.yaml
   - terraform/tfe-admin/main.tf
 ---
 # How it fits together
@@ -14,7 +15,7 @@ The moving parts, what triggers what, and which credential each part holds. The 
 | Ansible services role | laptop or Semaphore | Deploys Services as Docker containers to Hosts over SSH ([runbooks/deploy.md](runbooks/deploy.md)) |
 | Semaphore | a Service on the VPS | Runs the services playbook for Auto-deploys ([automation.md](automation.md#semaphore)) |
 | Renovate | Mend-hosted GitHub App | Opens PRs for new versions, automerges the safe ones ([automation.md](automation.md#renovate)) |
-| GitHub Actions | GitHub | `check` on every PR; `deploy` after a Renovate merge ([automation.md](automation.md)) |
+| GitHub Actions | GitHub | `check` on every PR; `merge-renovate` from a Discord card; `deploy` after a Renovate merge ([automation.md](automation.md)) |
 | Terraform Cloud | org `sbbh-cloud` | Plans every PR, applies `cloudflare` and `tailscale` from `main` ([terraform.md](terraform.md)) |
 | `tfe-admin` | laptop, state in TFC | Creates the TFC workspaces and copies secrets into them and into GitHub |
 | Tailscale | tailnet | The only network path to any Service; the policy is the `tailscale` stack |
@@ -71,6 +72,8 @@ Who holds what, and where it comes from. Everything marked Bitwarden is a Secret
 | `OPS_SSH_KEY` / `_PUBLIC_KEY` | Bitwarden SSH key item → ops' plugin dir in the hermes container; the public half authorized by `playbooks/hosts.yaml` | hermes | Log in to every Debian Host as `ops` for read-only looks ([safety.md](services/hermes/safety.md#the-look-tool)) |
 | `HERMES_OPS_OPNSENSE_KEY` / `_SECRET` (`ops` user) | Bitwarden | Semaphore tasks | Change OPNsense over its API, for ops' live fixes |
 | `SEMAPHORE_API_TOKEN` | Bitwarden → GitHub secret, by `tfe-admin` | deploy workflow | Start and poll Semaphore tasks |
+| `RENOVATE_MERGE_TOKEN` | GitHub secret, set by hand | merge-renovate workflow | Merge Renovate PRs ([automation.md](automation.md#merge-by-card-githubworkflowsmerge-renovateyaml)) |
+| `HERMES_GITHUB_ACTIONS_TOKEN` | Bitwarden → default's and ops' `.env` in the hermes container | hermes | Read Actions, issues and PRs of the user's repos, and start their workflows, such as merge-renovate ([safety.md](services/hermes/safety.md#the-merge-cards)) |
 | `TS_OAUTH_CLIENT_ID` / `TS_OAUTH_SECRET` (`tag:ci`) | created by the `tailscale` stack → GitHub secrets, by `tfe-admin` | deploy workflow | Join the tailnet; reach only `vps:443` |
 | `TAILSCALE_TERRAFORM_OAUTH_CLIENT_ID` / `_SECRET` | Bitwarden → `tailscale` workspace env, by `tfe-admin` | `tailscale` stack | Write the policy and split DNS, create the CI client |
 | `CLOUDFLARE_API_TOKEN` | Bitwarden → `cloudflare` workspace env, by `tfe-admin`; also read by traefik | `cloudflare` stack, traefik | Edit DNS; DNS-01 for the wildcard cert |

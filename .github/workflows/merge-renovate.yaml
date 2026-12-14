@@ -1,0 +1,67 @@
+---
+# Merges one Renovate PR, started by the Merge button on Hermes's review card
+# (docs/services/hermes/safety.md#the-merge-cards). Whoever holds Hermes's token can start this
+# without a click, so the checks below are the guard, not the button.
+# The last line each run prints (Merged or Refused) ends up on the card.
+name: Merge Renovate PR
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR number
+        required: true
+        type: string
+      head:
+        description: The commit that was reviewed (full SHA)
+        required: true
+        type: string
+
+permissions:
+  checks: read
+  contents: read
+  pull-requests: read
+  statuses: read
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check and merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # A merge made with github.token wouldn't start deploy.yaml.
+          MERGE_TOKEN: ${{ secrets.RENOVATE_MERGE_TOKEN }}
+          PR: ${{ inputs.pr }}
+          HEAD: ${{ inputs.head }}
+        run: |-
+          # Exits 0: a refusal is an answer, and a failed run would wake Hermes's actions-failures job.
+          refuse() { echo "::warning::Refused: $1"; exit 0; }
+
+          [[ "$PR" =~ ^[1-9][0-9]*$ && "$HEAD" =~ ^[0-9a-f]{40}$ ]] || refuse "not a PR number and a full commit SHA."
+          repo="repos/$GITHUB_REPOSITORY"
+
+          pr=$(gh api "$repo/pulls/$PR")
+          is() { jq -e --arg head "$HEAD" --arg repo "$GITHUB_REPOSITORY" "$1" <<< "$pr" > /dev/null; }
+          is '.user.login == "renovate[bot]" and .head.repo.full_name == $repo' || refuse "Renovate didn't open this PR."
+          if is '.merged'; then echo "::notice::Merged already."; exit 0; fi
+          is '.state == "open" and .base.ref == "main"' || refuse "the PR isn't open against main."
+          is '.head.sha == $head' || refuse "the PR changed since the review."
+
+          # A rename would hide the old path, so only edits in place count.
+          other=$(gh api --paginate "$repo/pulls/$PR/files" --jq '.[]
+            | select(.status != "modified" or (.filename | test("^ansible/services/[^/]+\\.yaml$") | not)
+                or (.filename | test("/(semaphore|hermes)\\.yaml$"))) | .filename')
+          [ -z "$other" ] || refuse "it changes more than Service files, or semaphore or hermes: merge it by hand."
+
+          runs=$(gh api "$repo/commits/$HEAD/check-runs?per_page=100")
+          statuses=$(gh api "$repo/commits/$HEAD/status?per_page=100")
+          jq -e 'any(.check_runs[]; .name == "check" and .conclusion == "success")
+            and all(.check_runs[]; .conclusion | IN("success", "neutral", "skipped"))' <<< "$runs" > /dev/null \
+            && jq -e 'all(.statuses[]; .state == "success")' <<< "$statuses" > /dev/null \
+            || refuse "its checks haven't all passed."
+
+          # GitHub itself refuses the merge when the head is no longer this commit.
+          GH_TOKEN="$MERGE_TOKEN" gh api -X PUT "$repo/pulls/$PR/merge" -f sha="$HEAD" -f merge_method=squash > /dev/null
+          echo "::notice::Merged, its Auto-deploy follows."

@@ -2,6 +2,8 @@
 covers:
   - ansible/services/docker-socket-proxy.yaml
   - ansible/playbooks/files/sudoers-ops
+  - ansible/services/data/hermes/renovate-cards/**
+  - .github/workflows/merge-renovate.yaml
 ---
 # Safety
 
@@ -116,3 +118,20 @@ What a fix can break on its way:
 | Cuts off OPNsense | Discord and ops stay up, but every home Host is out of their reach. [Getting back in](../../runbooks/opnsense.md#getting-back-in) |
 
 A run is stopped after 30 minutes. Until then it holds Semaphore's one slot, so Auto-deploys wait.
+
+## The merge cards
+
+The daily `renovate-reviews` job ([profiles.md](profiles.md#cron-jobs)) posts each PR it reviewed as a card in #ops, with ops' verdict and the buttons **Merge** and **Skip**. Merge starts the [`merge-renovate.yaml`](../../../.github/workflows/merge-renovate.yaml) workflow, which checks the PR itself, merges it and so starts its Auto-deploy ([automation.md](../../automation.md#merge-by-card-githubworkflowsmerge-renovateyaml)). The [renovate-cards plugin](../../../ansible/services/data/hermes/renovate-cards/) does both halves: in ops it posts the cards, in default, which owns the Discord bot, it handles the buttons.
+
+- **No model between click and merge**: the release notes a verdict is based on are other people's text, so they could talk ops into a wrong ✅, but not into a merge. A button carries only the PR number and the reviewed commit, both from the job's pre-check script, never from the answer.
+- **Who can click**: only the ids in `DISCORD_ALLOWED_USERS`. Anyone else is told so, and nothing happens.
+- **Cards don't expire**: the button itself holds all the card needs, so it still works after a restart. Skip takes the buttons away; a new version gets a new review and a new card.
+- **The outcome lands on the card**: merged, or why the workflow refused. A refused or failed card keeps its buttons, so you can press Merge again, for example once the checks are green.
+- **No card** for a PR the workflow would refuse anyway, such as semaphore, hermes or a collection: its verdict stays in the review message, and you merge it by hand. The same goes for a verdict whose card couldn't be posted.
+
+Known limits:
+
+- **The workflow is the guard, not the button**: any Profile with a terminal can read `GITHUB_ACTIONS_TOKEN` and start a merge without a click, and ops has it in its terminal's env. What it can merge that way is a Renovate PR that passes every check in the workflow.
+- **The token covers all the user's repos**: with Actions: write it can start, re-run or cancel workflow runs in any of them. The user accepted that over a second token for this repo only. It can't push or merge anywhere.
+- **`main` has no branch protection**: nothing but the workflow's checks stands between the merge token and `main`. That token is only in GitHub Actions, never in Hermes.
+- **A PR that changes without a new version**, for example when Renovate rebases it or a rebuilt tag moves its digest, isn't reviewed again, so its card answers "the PR changed since the review". Merge it on GitHub.

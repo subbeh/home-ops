@@ -1,0 +1,6 @@
+---
+name: renovate-cards
+version: 1.0.0
+description: Discord cards with Merge and Skip buttons for the Renovate PRs ops reviewed
+provides_hooks:
+  - transform_llm_output

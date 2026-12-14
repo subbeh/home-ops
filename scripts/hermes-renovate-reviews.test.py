@@ -20,7 +20,8 @@ rr = importlib.import_module("renovate-reviews")
 def pr(number, change, automerge="Disabled by config. Please merge this manually.", login="renovate[bot]"):
     body = (f"| Package | Change |\n|---|---|\n| [app](https://x/app) | {change} |\n\n---\n\n### Release Notes\n\n"
             f"Drops [`OLD_VAR`](https://x/1)\n\n---\n\n### Configuration\n\n🚦 **Automerge**: {automerge}\n")
-    return {"number": number, "title": f"update {number}", "html_url": f"https://x/pull/{number}", "user": {"login": login}, "body": body}
+    return {"number": number, "title": f"update {number}", "html_url": f"https://x/pull/{number}", "user": {"login": login}, "body": body,
+            "head": {"sha": f"sha{number}"}}
 
 
 class Main(unittest.TestCase):
@@ -28,6 +29,7 @@ class Main(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.seen = pathlib.Path(tmp.name) / "seen.json"
+        self.cards = pathlib.Path(tmp.name) / "cards.json"
 
     def run_main(self, *prs):
         def get(path):
@@ -35,10 +37,12 @@ class Main(unittest.TestCase):
                 return json.dumps(prs)
             if path.startswith("/contents/"):
                 return json.dumps({"content": base64.b64encode(b"OLD_VAR: 1").decode()})
-            return json.dumps([{"filename": "ansible/services/app.yaml", "patch": "+image: app:2"}])
+            name = {"/pulls/8": "hermes", "/pulls/9": "semaphore"}.get(path.split("/files")[0], "app")
+            return json.dumps([{"filename": f"ansible/services/{name}.yaml", "patch": "+image: app:2"}])
 
         out = io.StringIO()
-        with mock.patch.object(rr.failures, "get", get), mock.patch.object(rr, "SEEN", self.seen), contextlib.redirect_stdout(out):
+        with mock.patch.object(rr.failures, "get", get), mock.patch.object(rr, "SEEN", self.seen), \
+                mock.patch.object(rr, "CARDS", self.cards), contextlib.redirect_stdout(out):
             rr.main()
         *text, gate = out.getvalue().splitlines()
         return "\n".join(text), json.loads(gate)["wakeAgent"]
@@ -58,6 +62,10 @@ class Main(unittest.TestCase):
         self.assertTrue(wake)
         self.assertIn("# PR 1:", text)
         self.assertNotIn("# PR 2:", text)
+
+    def test_cards_only_what_the_workflow_merges(self):
+        self.run_main(*(pr(n, "`1.0` → `2.0`") for n in (1, 8, 9)))
+        self.assertEqual(json.loads(self.cards.read_text()), {"1": {"title": "update 1", "url": "https://x/pull/1", "head": "sha1"}})
 
 
 if __name__ == "__main__":

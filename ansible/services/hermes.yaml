@@ -284,6 +284,14 @@
 #      routed subagent gets only default's tools, so not the Google Health ones, and Profile routes
 #      would replace step 3's model routes. A vault-notes line (user-approved) keeps sleep, vitals
 #      and training out of the nightly notes.
+#  29. Merge cards (docs/services/hermes/safety.md#the-merge-cards): the renovate-cards plugin,
+#      shipped below into ops and default, posts step 26's verdicts as cards with Merge and Skip
+#      buttons in #ops. Merge starts a workflow with the github Key set's token, which needs
+#      Actions: write for it. The token that merges is another one, fine-grained, for this repo
+#      only, with Contents: write, and Hermes never gets it: `gh secret set RENOVATE_MERGE_TOKEN
+#      --repo subbeh/home-ops`. After the Deploy that first copies the plugin, `hermes -p ops
+#      plugins enable renovate-cards` and `hermes plugins enable renovate-cards`, then
+#      `docker restart hermes`.
 #
 # A Deploy kills running Kanban workers; the fixed hostname below lets their cards requeue
 # (docs/services/hermes/kanban.md). Deploy from main only, after `hermes kanban list`.
@@ -355,7 +363,8 @@ hermes:
       # The hermes-ops Semaphore user's token (Task Runner role), read by the homelab plugin.
       semaphore:
         HERMES_OPS_SEMAPHORE_TOKEN: "{{ bws_secrets.HERMES_OPS_SEMAPHORE_TOKEN }}"
-      # Fine-grained, all the user's repositories, Actions, Issues and Pull requests: read. ops'
+      # Fine-grained, all the user's repositories, Issues and Pull requests: read, Actions: write for
+      # the renovate-cards plugin's Merge button (setup step 29). It can't merge by itself. ops'
       # actions-failures pre-check reads it, since job logs need a token even on a public repo, and
       # so do ops' renovate-reviews.py, the morning brief's github-updates.py and service-releases.py,
       # and weekly-releases.py.
@@ -375,6 +384,10 @@ hermes:
       # env, and `hermes send` falls back to the Profile's .env.
       discord:
         DISCORD_BOT_TOKEN: "{{ bws_secrets.HERMES_DISCORD_BOT_TOKEN }}"
+      # The bot token once more, for the cards ops' renovate-cards plugin posts, under a name the
+      # gateway doesn't read: as DISCORD_BOT_TOKEN it would have ops try to connect as a bot too.
+      review-cards:
+        HERMES_REVIEW_CARDS_TOKEN: "{{ bws_secrets.HERMES_DISCORD_BOT_TOKEN }}"
     # Profile name: the key sets its .env gets. A listed profile that doesn't exist yet is skipped.
     hermes_profiles:
       default: [model, web, aven, opengym, discord, vault, github]
@@ -382,7 +395,7 @@ hermes:
       researcher: [model, web, vault]
       writer: [model, web, vault]
       reviewer: [model, web, vault]
-      ops: [model, semaphore, github, aven-inbox]
+      ops: [model, semaphore, github, aven-inbox, review-cards]
       # coachlog, not vault: the file tools write only /vault/health/coach, so the records in /vault/health stay as filed.
       health: [model, web, opengym, googlehealth, coachlog]
 
@@ -426,6 +439,11 @@ hermes:
     # In health's own plugins dir, so no other Profile can load the Google Health tools.
     - dest: "{{ services_data_dir }}/hermes/data/profiles/health/plugins/googlehealth"
       src: hermes/googlehealth
+    # In ops it posts the cards, in default, which owns the Discord bot, it handles their buttons.
+    - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/plugins/renovate-cards"
+      src: hermes/renovate-cards
+    - dest: "{{ services_data_dir }}/hermes/data/plugins/renovate-cards"
+      src: hermes/renovate-cards
     # The crawl4ai web_extract backend, in each web Profile's own plugins dir (default's is the
     # data dir's): a Profile loads plugins only from there. ops has no web tools, so none.
     - dest: "{{ services_data_dir }}/hermes/data/plugins/crawl4ai"
