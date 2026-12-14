@@ -74,7 +74,7 @@ The health Profile's refresh token lapses after about six months unused, or when
    `https://www.googleapis.com/auth/googlehealth.sleep.readonly https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly`
 3. Sign in with the Google account your Fitbit is linked to. Past the unverified-app warning (**Advanced**, then **Go to ...**), tick **every** scope's checkbox: Google lets you grant some and not others.
 4. In Step 2, **Exchange authorization code for tokens**, and copy the refresh token into `HERMES_GOOGLE_HEALTH_REFRESH_TOKEN` in BWS.
-5. Deploy hermes, then check: `docker exec hermes hermes -p health chat --oneshot -Q -q "My steps and sleep for the last 3 days, with sources."`. `403 MISSING_OAUTH_SCOPE` on one data type means its checkbox was left unticked: repeat from step 2.
+5. Deploy hermes, then check: `docker exec hermes hermes -p health chat --oneshot -Q -q "My steps, sleep and resting heart rate for the last 7 days, with sources."`. `403 MISSING_OAUTH_SCOPE` on one data type means its checkbox was left unticked: repeat from step 2. A type that comes back empty for every day, without an error, can mean its scope was granted as `.writeonly` instead of `.readonly`: repeat from step 2 with the scopes above.
 
 If the Google Cloud consent screen ever drops back to Testing, Google expires every refresh token after 7 days: publish it to **In production** again (Google Auth Platform, Audience).
 

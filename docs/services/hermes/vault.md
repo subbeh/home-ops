@@ -39,7 +39,7 @@ The `health/` folder holds your medical records, such as blood-test results, for
 | `notified/YYYY-MM.md` | plan-day, wrap-up, morning-brief | One line per item raised: what, why now, from where |
 | `entities/`, `concepts/` | both passes | A note per subject once it shows up in two daily notes |
 
-**The passes**: the `vault-notes` skill, run by two default cron jobs ([profiles.md](profiles.md#cron-jobs)). The nightly one reads yesterday's sessions through `session_search`; the weekly one, early Monday, reads the week's daily notes. Both may use only the file tools and `session_search`, and deliver nowhere, so a run messages nobody unless it fails.
+**The passes**: the `vault-notes` skill, run by two default cron jobs ([profiles.md](profiles.md#cron-jobs)). The nightly one reads yesterday's sessions through `session_search`; the weekly one, early Monday, reads the week's daily notes. Both may use only the file tools and `session_search`, and deliver nowhere, so a run messages nobody unless it fails. The nightly one leaves out the sleep, vitals and training that plan-day talks about: those stay in health's coach log.
 
 **Session start**: default's `terminal.cwd` is `/vault`, and the vault holds `.hermes.md`, a symlink to `now.md`. Hermes loads the `.hermes.md` it finds from its working directory into every session's system prompt, with the frontmatter stripped, so a fresh Discord chat knows yesterday's open threads without a tool call. Cron runs load no context files unless the job sets a `workdir`, so plan-day and wrap-up read `now.md` themselves. Side effect: default's terminal commands start in the vault.
 

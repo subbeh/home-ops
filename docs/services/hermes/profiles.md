@@ -33,7 +33,7 @@ The four Kanban Profiles have no Discord bot of their own: they only work on car
 
 ### The health Profile
 
-`health` is the health coach, reached through the #health route ([README.md](README.md#how-a-message-flows)), not the board, and no delegation route reaches it. It was cloned from default (setup step 21 in [`hermes.yaml`](../../../ansible/services/hermes.yaml)'s header), and its `SOUL.md`, drafted by Hermes and approved by the user, makes it a coach, not a doctor: it says when to see one, names the source of each fact, and never edits the records. Its file tools write only its coach log, `health/coach/log.md` in the vault: a dated entry for each plan, goal, decision or notable result, so what #health settles shows up on the laptop. Its Discord toolsets leave out `code_execution`, so it can't wrap a vault read in a script that needs an approval; its file tools cover the vault. Its terminal isn't bound by that limit, so the rest of `health/` stays as filed by instruction only ([vault.md](vault.md#which-profiles-use-it)). It reads three sources:
+`health` is the health coach, reached through the #health route ([README.md](README.md#how-a-message-flows)), not the board. The only other way in is plan-day, which asks it for the morning's recovery read ([Training in plan-day](#training-in-plan-day)). It was cloned from default (setup step 21 in [`hermes.yaml`](../../../ansible/services/hermes.yaml)'s header), and its `SOUL.md`, drafted by Hermes and approved by the user, makes it a coach, not a doctor: it says when to see one, names the source of each fact, and never edits the records. Its file tools write only its coach log, `health/coach/log.md` in the vault: a dated entry for each plan, goal, decision or notable result, so what #health settles shows up on the laptop. Its Discord toolsets leave out `code_execution`, so it can't wrap a vault read in a script that needs an approval; its file tools cover the vault. Its terminal isn't bound by that limit, so the rest of `health/` stays as filed by instruction only ([vault.md](vault.md#which-profiles-use-it)). It reads three sources:
 
 | Source | How |
 |---|---|
@@ -54,6 +54,17 @@ The googlehealth plugin is in the repo at [`ansible/services/data/hermes/googleh
 - **Privacy**: everything health reads goes to OpenCode Go's model provider for that turn, Fitbit data and records included. The user accepted that for deepseek-v4.1-flash. The records folder is private by instruction only ([vault.md](vault.md#which-profiles-use-it)).
 
 `scripts/hermes-googlehealth.test.py` (`just docs-test`) checks the date handling, paging and response parsing.
+
+#### Training in plan-day
+
+default's plan-day skill plans the day's training, but only health can read the Fitbit data. So the skill runs `hermes -p health chat --oneshot` in default's terminal, twice at most:
+
+1. **Recovery read**, before the opening message: health compares last night's sleep, resting heart rate, HRV, oxygen saturation and respiratory rate with the 14 days before, reads recent openGym workouts and its coach log, and suggests one training option each for low, ok and high energy. Low recovery means rest or mobility. It takes about a minute. When it fails, plan-day says so and asks about energy anyway.
+2. **Coach log**, once you agree to a training: health appends it to `health/coach/log.md`.
+
+- **Keys stay on health**: the call runs as health, with its own tools, `.env` and `SOUL.md`. It needs no approval.
+- **Why not a delegation route**: a subagent that runs as another Profile still gets only the calling Profile's tools, so it would lack the Google Health ones. And advanced-delegation has one mode at a time, so Profile routes would replace the `fast` and `deep` [model routes](#models-and-costs).
+- **Where the numbers go**: into the home channel's thread and default's session, so to default's model provider too. The plan-day and vault-notes skills keep them out of aven, memory and the nightly notes, by instruction only.
 
 ### The homelab plugin
 
@@ -100,7 +111,7 @@ A cron job runs a prompt on a schedule, each run in a fresh session, and posts t
 | `renovate-reviews` | `ops` | daily 07:00 | Posts one message in #ops with a verdict per Renovate PR that waits for your merge: safe, or the breaking changes and the repo edits they need, quoting the release notes. Posts nothing when no PR is new |
 | `quota-alerts` | `default` | every 15 min | Posts a notice for a Kanban card stuck on the usage limit, a goal's third or later review round, or a spend spike. No model call ([kanban.md](kanban.md#quota-alerts)) |
 | `morning-brief` | `default` | daily 06:30 | Posts the weather, the last day's headlines on the USER.md topics, with new releases of the assigned Services as the self-hosting topic, today's aven tasks, the user's open GitHub PRs and issue updates, blocked and stuck Kanban cards, and OpenCode Go usage to the home channel, through the `morning-brief` skill ([README.md](README.md#planning-and-focus-skills)), as a plain message: the job's `attach_to_session: false` keeps it out of a thread |
-| `plan-day` | `default` | daily 06:45 | Starts the [plan-day skill](README.md#planning-and-focus-skills) in the home channel |
+| `plan-day` | `default` | daily 06:45 | Starts the [plan-day skill](README.md#planning-and-focus-skills) in the home channel, with health's [recovery read](#training-in-plan-day) |
 | `wrap-up` | `default` | daily 21:00 | Starts the wrap-up skill in the home channel |
 | `weekly-releases` | `default` | Mondays 07:00 | Posts a rundown of the past week's releases of the assigned Services, Claude Code and agent-manager to the home channel, as a plain message: breaking changes, security fixes and notable features, with links |
 | `go-models` | `default` | Mondays 07:30 | Posts what changed in OpenCode Go's models, prices and allowances, the Langfuse prices to update and newer models worth trying per Profile, to the home channel as a plain message. Posts nothing when nothing changed |

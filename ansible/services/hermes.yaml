@@ -91,8 +91,9 @@
 #      at the start and end of the personal day in USER.md, and a MEMORY.md entry tells Hermes to
 #      move both when that changes. `hermes config set cron.mirror_delivery true`, so a reply to a
 #      home-channel cron message keeps its context (plan-day waits for an answer). Then
-#      `hermes cron create "45 6 * * *" "Start the plan-day skill: send only its energy question,
-#      then wait for the reply." --name plan-day --skill plan-day --deliver discord`, and
+#      `hermes cron create "45 6 * * *" "Start the plan-day skill: do its recovery read, send only
+#      its opening message with the energy question, then wait for the reply." --name plan-day
+#      --skill plan-day --deliver discord`, and
 #      `hermes cron create "0 21 * * *" "Start the wrap-up skill: open with its first question
 #      about today, then wait for the reply." --name wrap-up --skill wrap-up --deliver discord`.
 #      Each run opens a thread, which Hermes creates without a starter message, so Discord makes
@@ -277,6 +278,12 @@
 #      once. You only propose: the user makes every change. Use only the script output. No greeting,
 #      no sign-off, no questions." Then `update_job("<id>", {"attach_to_session": False,
 #      "enabled_toolsets": []})` (step 13's command): a plain message, and no tools.
+#  28. Training in plan-day (docs/services/hermes/profiles.md#training-in-plan-day): the skill
+#      (user-approved) runs `hermes -p health chat --oneshot` in default's terminal for the recovery
+#      read, and again to log the agreed training in health's coach log. No delegation route: a
+#      routed subagent gets only default's tools, so not the Google Health ones, and Profile routes
+#      would replace step 3's model routes. A vault-notes line (user-approved) keeps sleep, vitals
+#      and training out of the nightly notes.
 #
 # A Deploy kills running Kanban workers; the fixed hostname below lets their cards requeue
 # (docs/services/hermes/kanban.md). Deploy from main only, after `hermes kanban list`.
