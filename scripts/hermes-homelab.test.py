@@ -109,7 +109,7 @@ class Fix(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         hosts = pathlib.Path(tmp.name, "hosts.json")
-        hosts.write_text('["vps", "pve-nas", "opnsense"]')
+        hosts.write_text('{"vps": ["gatus", "aven"], "pve-nas": [], "opnsense": []}')
         self.calls, self.own, self.runs, self.run_error, self.aven_error = [], [], [], None, None
 
         def aven(tool, **args):
@@ -165,6 +165,23 @@ class Fix(unittest.TestCase):
     def test_missing_host_list_refuses_everything(self):
         homelab.HOSTS_FILE.unlink()
         self.assertEqual(self.gate()["action"], "block")
+
+    def fix_description(self):
+        tools = {}
+        homelab.register(types.SimpleNamespace(
+            register_tool=lambda name, schema, **kwargs: tools.update({name: schema["description"]}),
+            register_hook=lambda *args: None))
+        return tools["homelab_fix"]
+
+    def test_description_lists_services_per_host(self):
+        self.assertIn("vps: gatus, aven; pve-nas: none; opnsense: none.", self.fix_description())
+
+    def test_plugin_loads_without_a_usable_host_list(self):
+        for text in ("{", '["vps"]', '{"vps": null}'):
+            homelab.HOSTS_FILE.write_text(text)
+            self.assertIn("list of Services per Host is missing", self.fix_description(), text)
+        homelab.HOSTS_FILE.unlink()
+        self.assertIn("list of Services per Host is missing", self.fix_description())
 
     def test_longest_card_fits(self):
         overhead = len(self.gate(command="x")["message"]) - 1

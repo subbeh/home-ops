@@ -23,7 +23,7 @@ SEMAPHORE_HISTORY = "https://semaphore.vps.sbbh.cloud/project/1/history?t="
 SEMAPHORE_FIX_TEMPLATE = "host-fix"
 # Written by the hermes Deploy from inventory.yml: the vps Services minus semaphore and hermes.
 DEPLOYABLE_FILE = pathlib.Path(__file__).with_name("deployable.json")
-# Written by the same Deploy: every Host in inventory.yml.
+# Written by the same Deploy: every Host in inventory.yml with its Services, minus services_private.
 HOSTS_FILE = pathlib.Path(__file__).with_name("hosts.json")
 # Discord's card cuts a plugin's text here (_EA_REASON_BUDGET in its adapter) and still offers Approve.
 CARD_LIMIT = 300
@@ -184,6 +184,25 @@ def is_deployable(service):
     return isinstance(service, str) and service in deployable()
 
 
+def not_deployable(service):
+    return (f"{service!r} is not deployable: homelab_deploy covers only the vps's Services, so this doesn't mean it "
+            f"isn't in the repo (homelab_fix lists every Host's). Choose one of {sorted(deployable())}")
+
+
+def host_services():
+    """What homelab_fix's description says about each Host's Services. Read when the plugin loads, so a bad
+    file must not raise."""
+    try:
+        hosts = json.loads(HOSTS_FILE.read_text())
+        listed = "; ".join(f"{host}: {', '.join(services) or 'none'}" for host, services in hosts.items())
+    except (OSError, ValueError, TypeError, AttributeError):
+        return " The list of Services per Host is missing: say so, and never call a container unmanaged."
+    return (f" Services home-ops manages, per Host: {listed}. Each has its file at ansible/services/<name>.yaml. "
+            "Some are left out on purpose, so call a container that isn't listed \"not in my list\", never "
+            "\"unmanaged\". You can't read those files: say a restart policy or port is unchecked unless you read "
+            "it live.")
+
+
 def fix_card(params):
     """The approval text for one fix, or an error when the fix isn't allowed or the card would hide or
     change any of it. Host and command come first, so a card without its last line was cut."""
@@ -236,7 +255,7 @@ def gate(tool_name, args, **kwargs):
         return None
     service = (args or {}).get("service")
     if not is_deployable(service):
-        return {"action": "block", "message": f"{service!r} is not deployable; choose one of {sorted(deployable())}"}
+        return {"action": "block", "message": not_deployable(service)}
     # A unique key per call, so an "Allow Session" or "Always Allow" click never covers a later Deploy.
     return {"action": "approve", "message": f"Deploy {service} with the Semaphore services template",
             "rule_key": f"homelab_deploy:{uuid.uuid4().hex}"}
@@ -301,7 +320,7 @@ def deploy(params):
     # Runs only after approval; checked again in case the hook isn't registered.
     service = params.get("service")
     if not is_deployable(service):
-        raise ValueError(f"{service!r} is not deployable")
+        raise ValueError(not_deployable(service))
     task = _semaphore("/tasks", {"template_id": SEMAPHORE_TEMPLATE_ID, "message": f"Deploy {service} by ops",
                                  "params": {"tags": [service]}})
     return {"task_id": task.get("id"), "status": task.get("status"), "service": service,
@@ -419,7 +438,8 @@ TOOLS = [
         "Discord, seeing the exact command, so send one step at a time. It files a high-priority task for the "
         "user to make the fix permanent in the repo. Returns once the run starts: follow it with homelab_tasks "
         "and homelab_task_output, and give the user the result and the ref in filed. Never run a command that "
-        "prints secrets, such as env, docker inspect or a config backup.",
+        "prints secrets, such as env, plain docker inspect or a config backup; docker inspect --format on one "
+        "harmless field, such as the restart policy, is fine.",
         {"host": {"type": "string", "description": "One Host in the inventory, e.g. vps, pve-nas or opnsense"},
          "command": {"type": "string", "description": "Bash command, about 230 characters at most. For opnsense "
                                                       "one API call, e.g. POST /api/unbound/service/restart {}; "
@@ -427,7 +447,8 @@ TOOLS = [
          "look_only": {"type": "boolean", "description": "true only for a command that changes nothing; files no task"},
          "reason": {"type": "string", "description": "What is broken and why this fixes it, in one line"},
          "repo_change": {"type": "string", "description": "The home-ops file and change that would make the fix "
-                                                          "permanent, or why none is needed"},
+                                                          "permanent, for a listed Service its own file, or why "
+                                                          "none is needed"},
          "ref": {"type": "string", "description": "For a later command of the same fix: the ref an earlier call returned "
                                                   "in filed, so both land on one task"}},
         ["host", "command"])),
@@ -452,5 +473,7 @@ TOOLS = [
 
 def register(ctx):
     for handler, schema in TOOLS:
+        if handler is fix:
+            schema = {**schema, "description": schema["description"] + host_services()}
         ctx.register_tool(name=schema["name"], toolset="homelab", schema=schema, handler=handler)
     ctx.register_hook("pre_tool_call", gate)

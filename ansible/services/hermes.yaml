@@ -326,9 +326,12 @@ hermes:
     # running task) and hermes (ops' own container).
     - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/plugins/homelab/deployable.json"
       content: "{{ services | difference(['semaphore', 'hermes']) | to_json }}"
-    # The only targets homelab_fix takes.
+    # The only targets homelab_fix takes, each with its Services. ops posts what it reads to Discord,
+    # so without the private ones.
     - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/plugins/homelab/hosts.json"
-      content: "{{ groups['all'] | to_json }}"
+      content: >-
+        {{ dict(groups['all'] | zip(groups['all'] | map('extract', hostvars, 'services') | map('default', [])
+           | map('difference', services_private) | map('sort'))) | to_json }}
     # In health's own plugins dir, so no other Profile can load the Google Health tools.
     - dest: "{{ services_data_dir }}/hermes/data/profiles/health/plugins/googlehealth"
       src: hermes/googlehealth
