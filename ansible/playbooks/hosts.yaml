@@ -43,6 +43,20 @@
         update_cache: true
         cache_valid_time: 3600
 
+    # The LXC templates boot with LANG=C, which garbles UTF-8 tools over SSH. C.UTF-8 ships with
+    # libc, so no locale-gen; LANG, not LC_ALL, so a user can still override one category.
+    - name: Read the default locale
+      ansible.builtin.slurp:
+        src: /etc/default/locale
+      register: _locale
+
+    - name: Set a UTF-8 locale where there is none
+      ansible.builtin.lineinfile:
+        path: /etc/default/locale
+        regexp: ^LANG=
+        line: LANG=C.UTF-8
+      when: _locale.content | b64decode is not search('^LANG=.*utf-?8', multiline=True, ignorecase=True)
+
     # Home Hosts bind their servers address, which the tailnet also reaches through OPNsense's
     # subnet route; the vps binds its tailnet address, since its firewall accepts everything. The
     # packaged unit (Debian and Ubuntu) has Restart=always and RestartSec=15, so it retries the bind
