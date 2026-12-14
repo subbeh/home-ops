@@ -208,7 +208,9 @@
 #      with the hermes-ops token. Fixes on OPNsense use a user of their own, whose API key only
 #      Semaphore reads: the step is in docs/runbooks/manual-setup.md. ops' SOUL.md (user-approved)
 #      says when to fix and that cron runs only propose. approvals.cron_mode stays at its default,
-#      deny, which is what keeps cron runs from fixing anything.
+#      deny, which is what keeps cron runs from fixing anything. `hermes -p ops config set
+#      tools.tool_search.enabled off`: by default Hermes shows a plugin tool's description only after
+#      a lookup, and homelab_fix's holds the list of Services per Host.
 #
 # A Deploy kills running Kanban workers; the fixed hostname below lets their cards requeue
 # (docs/services/hermes/kanban.md). Deploy from main only, after `hermes kanban list`.

@@ -186,7 +186,7 @@ def is_deployable(service):
 
 def not_deployable(service):
     return (f"{service!r} is not deployable: homelab_deploy covers only the vps's Services, so this doesn't mean it "
-            f"isn't in the repo (homelab_fix lists every Host's). Choose one of {sorted(deployable())}")
+            f"isn't in the repo (homelab_fix's description lists every Host's). Choose one of {sorted(deployable())}")
 
 
 def host_services():
@@ -198,9 +198,9 @@ def host_services():
     except (OSError, ValueError, TypeError, AttributeError):
         return " The list of Services per Host is missing: say so, and never call a container unmanaged."
     return (f" Services home-ops manages, per Host: {listed}. Each has its file at ansible/services/<name>.yaml. "
-            "Some are left out on purpose, so call a container that isn't listed \"not in my list\", never "
-            "\"unmanaged\". You can't read those files: say a restart policy or port is unchecked unless you read "
-            "it live.")
+            "Some are left out on purpose, so you can't tell whether home-ops manages a container that isn't listed: "
+            "say it is \"not in my list\", never that it is unmanaged or that home-ops doesn't deploy it. You can't "
+            "read those files: say a restart policy or port is unchecked unless you read it live.")
 
 
 def fix_card(params):
