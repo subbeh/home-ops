@@ -29,7 +29,7 @@ opengym:
         # FIRST_USER_ADMIN: "1" # enable on next bootstrap
 
     - name: opengym-web
-      image: ghcr.io/duartesantos8/opengym-web:1.4.6@sha256:0090133859add25df7e53d707176071d10654bac4611ab57924430b76f6b0d53
+      image: ghcr.io/duartesantos8/opengym-web:1.4.7@sha256:082c6734871eed56d9f870cc6184d7bbf40e0e790cf2d151912bf0139f6ea681
       # The image checks every 5m, and traefik skips containers until they're healthy.
       healthcheck:
         interval: 30s
