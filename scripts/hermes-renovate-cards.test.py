@@ -17,7 +17,16 @@ _spec = importlib.util.spec_from_file_location("renovate_cards", _path)
 cards = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(cards)
 
-HERMES = {"agent": types.ModuleType("agent"), "agent.secret_scope": types.SimpleNamespace(get_secret=lambda name: name)}
+def unscoped(name):
+    raise RuntimeError(f"{name}: no Profile scope bound, as for a click")
+
+
+# Posting runs in the job's turn, which binds ops' scope; a click binds none, so merge reads the gateway's Profile.
+HERMES = {"agent": types.ModuleType("agent"),
+          "agent.secret_scope": types.SimpleNamespace(get_secret=lambda name: name, build_profile_secret_scope=lambda home: {
+              "GITHUB_ACTIONS_TOKEN": f"{home} token"}),
+          "hermes_constants": types.SimpleNamespace(get_hermes_home=lambda: "/opt/data")}
+CLICK = {**HERMES, "agent.secret_scope": types.SimpleNamespace(**{**vars(HERMES["agent.secret_scope"]), "get_secret": unscoped})}
 HEAD = "a" * 40
 
 
@@ -105,10 +114,11 @@ class Merge(unittest.TestCase):
                "2026-12-15T07:00:01Z ##[warning]Refused: the PR changed since the review.\n")
         answers = ['{"workflow_run_id": 5, "html_url": "https://run"}', '{"status": "in_progress"}', TimeoutError(),
                    '{"status": "completed", "conclusion": "success"}', '{"jobs": [{"id": 9}]}', log]
-        with (mock.patch.dict(sys.modules, HERMES), mock.patch.object(cards, "request", side_effect=answers) as request,
+        with (mock.patch.dict(sys.modules, CLICK), mock.patch.object(cards, "request", side_effect=answers) as request,
               mock.patch.object(cards.time, "sleep"), mock.patch.object(cards.logger, "warning")):
             self.assertEqual(cards.merge("1", HEAD), "Refused: the PR changed since the review.")
-        self.assertEqual(request.call_args_list[0].args[2]["inputs"], {"pr": "1", "head": HEAD})
+        self.assertEqual(request.call_args_list[0].args[1:], ("Bearer /opt/data token", {
+            "ref": "main", "inputs": {"pr": "1", "head": HEAD}, "return_run_details": True}))
 
 
 if __name__ == "__main__":

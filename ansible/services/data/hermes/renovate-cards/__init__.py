@@ -86,9 +86,11 @@ def post_cards(text):
 
 def merge(number, head):
     """Runs merge-renovate.yaml for the PR and returns its last word."""
-    from agent.secret_scope import get_secret
+    from agent.secret_scope import build_profile_secret_scope
+    from hermes_constants import get_hermes_home
 
-    token = f"Bearer {get_secret('GITHUB_ACTIONS_TOKEN')}"
+    # A click runs outside any turn, so no Profile scope is bound: read the gateway's own Profile.
+    token = f"Bearer {build_profile_secret_scope(get_hermes_home())['GITHUB_ACTIONS_TOKEN']}"
     api = f"https://api.github.com/repos/{REPO}/actions"
     run = json.loads(request(f"{api}/workflows/merge-renovate.yaml/dispatches", token,
                              {"ref": "main", "inputs": {"pr": number, "head": head}, "return_run_details": True}))
