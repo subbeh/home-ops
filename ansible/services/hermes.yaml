@@ -18,7 +18,9 @@
 #      advanced-delegation, in every Profile; plugins.enabled in hermes_profiles enables them. advanced-delegation's
 #      routes, in hermes_config, run on opencode-go: `fast` (default; deepseek-v4.1-flash, for
 #      lookups and research) and `deep` (deepseek-v4-pro, for hard reasoning), so cheap subagents
-#      stay cheap.
+#      stay cheap. Hermes leaves subagent iterations uncapped and lets a /goal loop
+#      run 250 turns, so hermes_config sets delegation.max_iterations 100 and goals.max_turns 50 for every
+#      Profile. delegation.auto_resume stays off (the default): it spends tokens unattended.
 #   4. approvals.mode manual: the default `smart` lets a model approve dangerous commands; manual
 #      asks in Discord and denies after 5 minutes.
 #   5. Kanban team (docs/services/hermes/kanban.md): Profiles with no own bots;
@@ -443,8 +445,9 @@ hermes:
         approval: {provider: opencode-go, model: deepseek-v4.1-flash}
         background_review: {provider: opencode-go, model: deepseek-v4.1-flash}
         vision: {provider: opencode-go, model: glm-5.3-flash}
-      # Step 3: advanced-delegation's routes.
+      # Step 3: advanced-delegation's routes, and the iteration cap of each subagent.
       delegation:
+        max_iterations: 100
         backend: model_map
         backends:
           model_map:
@@ -458,6 +461,8 @@ hermes:
                 description: "Slow and careful: hard reasoning, design, debugging."
                 provider: opencode-go
                 model: deepseek-v4-pro
+      # Step 3: continuation turns before a /goal loop pauses.
+      goals: {max_turns: 50}
       # Step 5; only default's gateway reads them.
       kanban:
         orchestrator_profile: orchestrator
@@ -508,7 +513,6 @@ hermes:
           plugins:
             enabled: [advanced-delegation, crawl4ai, langfuse, memory-wiki]
           platform_toolsets: {cli: [kanban, memory]}
-          delegation: {max_iterations: 250}
       researcher:
         key_sets: [model, web, vault]
         description: >-
@@ -520,7 +524,6 @@ hermes:
           fallback_providers: [{provider: opencode-go, model: deepseek-v4.1-flash}]
           plugins:
             enabled: [advanced-delegation, crawl4ai, langfuse, memory-wiki]
-          delegation: {max_iterations: 250}
       writer:
         key_sets: [model, web, vault]
         description: >-
@@ -531,7 +534,6 @@ hermes:
           fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
           plugins:
             enabled: [advanced-delegation, crawl4ai, langfuse, memory-wiki]
-          delegation: {max_iterations: 250}
       reviewer:
         key_sets: [model, web, vault]
         description: >-
@@ -544,7 +546,6 @@ hermes:
             enabled: [advanced-delegation, crawl4ai, langfuse, memory-wiki]
           # Step 5: the only review cap.
           agent: {max_turns: 40}
-          delegation: {max_iterations: 250}
       ops:
         key_sets: [model, semaphore, github, aven-inbox, review-cards]
         config:
