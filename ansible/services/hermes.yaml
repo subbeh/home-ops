@@ -5,33 +5,35 @@
 # docs/services/hermes/README.md.
 #
 # One-time setup, after the first Deploy:
-#   1. Pick the model (Hermes owns config.yaml and edits it itself, so Ansible never writes it):
-#      `docker exec -it hermes hermes model`, choosing provider opencode-go.
-#   2. Under `dashboard:` in /opt/data/hermes/data/config.yaml set
-#      `public_url: https://hermes.vps.sbbh.cloud` and `trusted_proxies:` the services
-#      network's subnet (`docker network inspect services`), so traefik's X-Forwarded-Proto counts.
+#   1. Config comes from the vars below, never from `hermes config set`, `/model` or `hermes model`
+#      (docs/services/hermes/running.md#config): hermes_config holds what every Profile shares,
+#      read-only through Hermes's managed scope, and hermes_profiles each Profile's own keys, which
+#      the hermes-profile-config post-task merges into its config.yaml at every Deploy. It also
+#      creates a listed Profile that's missing. Keys Hermes writes itself (/sethome, "Always Allow"
+#      answers, version stamps) stay Hermes's.
+#   2. Dashboard: dashboard.public_url in hermes_config, and the post-task pins trusted_proxies to
+#      the services network's subnet, so traefik's X-Forwarded-Proto counts.
 #   3. Plugins live in the data dir, Python deps included, so they survive recreation:
-#      `hermes plugins install <name> --yes-deps --enable` for hermes-memory-wiki, langfuse and
-#      advanced-delegation. Then `hermes delegation config` with backend model_map and routes on
-#      provider opencode-go: `fast` (default; deepseek-v4.1-flash, for lookups and research) and
-#      `deep` (deepseek-v4-pro, for hard reasoning), so cheap subagents stay cheap.
-#   4. `hermes config set approvals.mode manual`: the default `smart` lets a model approve
-#      dangerous commands; manual asks in Discord and denies after 5 minutes.
-#   5. Kanban team (docs/services/hermes/kanban.md): profiles cloned from default, no own bots;
+#      `hermes [-p <profile>] plugins install <name> --yes-deps` for hermes-memory-wiki, langfuse and
+#      advanced-delegation, in every Profile; plugins.enabled in hermes_profiles enables them. advanced-delegation's
+#      routes, in hermes_config, run on opencode-go: `fast` (default; deepseek-v4.1-flash, for
+#      lookups and research) and `deep` (deepseek-v4-pro, for hard reasoning), so cheap subagents
+#      stay cheap.
+#   4. approvals.mode manual: the default `smart` lets a model approve dangerous commands; manual
+#      asks in Discord and denies after 5 minutes.
+#   5. Kanban team (docs/services/hermes/kanban.md): Profiles with no own bots;
 #      goals start with `/thread name:<goal> message:/kanban create --triage "<goal>"` in the
 #      home channel, which gives each goal a public thread for its notices. Models: orchestrator
 #      deepseek-v4.1-flash, researcher glm-5.3-flash, writer deepseek-v4-pro, reviewer
-#      mimo-v2.6-pro (docs/services/hermes/profiles.md says why), with
-#      `hermes -p reviewer config set agent.max_turns 40`. Hermes drafted each description
-#      and SOUL.md; the user approved them. The reviewer's SOUL.md spot-checks about 5 citations
+#      mimo-v2.6-pro (docs/services/hermes/profiles.md says why), and reviewer's agent.max_turns 40.
+#      Hermes drafted each description and SOUL.md; the user approved them. The reviewer's SOUL.md spot-checks about 5 citations
 #      and finishes by turn 30, since a worker out of turns can't call kanban_complete; the
 #      orchestrator's blocks the goal after two failed rechecks. No further reviewer cap: on mimo a
 #      review costs under 1% of its monthly allowance (kimi took 114% in 11 days), so the 40-turn
 #      limit is the only one. shortcut: no cap on review rounds, upgrade if reviewer spend passes
-#      about 10% of mimo's allowance in a month. `kanban.orchestrator_profile: orchestrator`,
-#      `kanban.default_assignee: researcher`, `kanban.review_dispatch: false`,
-#      `kanban.max_in_progress: 1` (read at gateway start, so `docker restart hermes`), and the
-#      orchestrator's cli toolsets are kanban and memory only. No ops profile on the board. Discord
+#      about 10% of mimo's allowance in a month. The kanban keys in hermes_config: orchestrator
+#      owns fanned-out goals, researcher gets unassigned cards, no review dispatch, and one card
+#      at a time. The orchestrator's cli toolsets are kanban and memory only. No ops profile on the board. Discord
 #      subscriptions stay on plain notices; the hermes-kanban-notices post-task keeps it that way.
 #      A notice posts only the summary's first line, so the researcher, writer and reviewer SOUL.md
 #      each write their full output to a markdown file listed in kanban_complete's `artifacts`,
@@ -53,29 +55,24 @@
 #      show at half; upgrade when Hermes reads the response's opencode.allowance as the actual cost.
 #   7. Fallback, every Profile (docs/services/hermes/profiles.md): each Profile falls back to an
 #      OpenCode Go model of another family. That doesn't survive the weekly cap, which in practice
-#      blocks every model at once.
-#      `hermes [-p <name>] config set fallback_providers '[{provider: opencode-go, model:
-#      glm-5.3-flash}]'` for default, ops, orchestrator, writer and reviewer, and
-#      deepseek-v4.1-flash for researcher (it runs GLM). `hermes config set
-#      delegation.fallback_providers` to the same glm-5.3-flash list: the `fast` and `deep` routes
-#      inherit it. A Profile cloned from default copies default's chain.
-#   8. ops Profile (docs/services/hermes/profiles.md): cloned from default, model
-#      deepseek-v4.1-flash, the user-approved SOUL.md, no Kanban description.
-#      `hermes -p ops tools disable --platform discord web browser`, and the same for `--platform
-#      cron`: ops will hold Deploy power, so no web page reaches its context. In default's config.yaml, `gateway.profile_routes`
-#      sends #ops (`platform: discord`, `chat_id: "1567034921732808805"`) and its threads to ops.
+#      blocks every model at once. fallback_providers is glm-5.3-flash, and deepseek-v4.1-flash
+#      for researcher (it runs GLM). default's delegation.fallback_providers is the same
+#      glm-5.3-flash list: the `fast` and `deep` routes inherit it.
+#   8. ops Profile (docs/services/hermes/profiles.md): model deepseek-v4.1-flash, the
+#      user-approved SOUL.md, no Kanban description. Its discord and cron toolsets leave out web
+#      and browser: ops will hold Deploy power, so no web page reaches its context. default's
+#      gateway.profile_routes sends #ops and its threads to ops.
 #      ops' SOUL.md (user-approved) takes every claim about live state from a homelab tool call made
 #      for that message, since ops repeated earlier readings as current, and ends status answers and
 #      reports with a `Not checked:` line. In chat only: a cron run must answer exactly [SILENT].
 #      default's SOUL.md (user-approved) sends questions about the vps to #ops: it sees only its own
 #      container, and once reported that as the whole Host.
-#   9. homelab plugin, ops Profile only (docs/services/hermes/profiles.md): after the Deploy that
-#      first copies it, `hermes -p ops plugins enable homelab`, then `docker restart hermes`.
+#   9. homelab plugin, ops Profile only (docs/services/hermes/profiles.md): shipped below and
+#      enabled in ops' plugins.enabled.
 #  10. ops cron job actions-failures (docs/services/hermes/profiles.md): every 15 min the
 #      actions-failures.py pre-check, shipped below, wakes ops only for a newly failed GitHub
-#      Actions run. Cron scripts get a scrubbed env, so
-#      `hermes -p ops config set terminal.env_passthrough '[GITHUB_ACTIONS_TOKEN]'`, then
-#      `hermes -p ops cron create "every 15m" "<prompt>" --name actions-failures
+#      Actions run. Cron scripts get a scrubbed env, so ops' terminal.env_passthrough passes
+#      GITHUB_ACTIONS_TOKEN. `hermes -p ops cron create "every 15m" "<prompt>" --name actions-failures
 #      --script actions-failures.py --deliver discord:1567034921732808805`, with the prompt:
 #      "The script output lists GitHub Actions runs of subbeh/home-ops that failed since the last
 #      check, each with the log tail of its failed jobs. For each run, reply with its workflow,
@@ -89,8 +86,8 @@
 #      Discord.
 #  12. Cron jobs plan-day and wrap-up, default Profile (docs/services/hermes/profiles.md): daily
 #      at the start and end of the personal day in USER.md, and a MEMORY.md entry tells Hermes to
-#      move both when that changes. `hermes config set cron.mirror_delivery true`, so a reply to a
-#      home-channel cron message keeps its context (plan-day waits for an answer). Then
+#      move both when that changes. cron.mirror_delivery is on, so a reply to a home-channel cron
+#      message keeps its context (plan-day waits for an answer). Then
 #      `hermes cron create "45 6 * * *" "Start the plan-day skill: do its recovery read, send only
 #      its opening message with the energy question, then wait for the reply." --name plan-day
 #      --skill plan-day --deliver discord`, and
@@ -113,27 +110,24 @@
 #      which the skill runs in the terminal; they read the github Key set from default's .env.
 #      Its Kanban lines come from kanban-board.py, shipped and run the same way; it needs no key.
 #  14. Auxiliary models, every Profile (docs/services/hermes/profiles.md): on `auto` they use the
-#      Profile's main model. For each Profile and each of compression, title_generation, approval
-#      and background_review, `hermes -p <name> config set auxiliary.<task>.provider opencode-go`
-#      and `... auxiliary.<task>.model deepseek-v4.1-flash`; `auxiliary.compression.reasoning_effort
-#      low`; and `auxiliary.vision` the same way on glm-5.3-flash. `docker restart hermes` after.
+#      Profile's main model, so hermes_config pins them to deepseek-v4.1-flash, and vision to
+#      glm-5.3-flash.
 #  15. Web backends, for every Profile with the web Key set
-#      (docs/services/hermes/README.md#web-search-and-page-reads):
-#      `hermes -p <name> config set web.search_backend searxng` and
-#      `... web.extract_backend crawl4ai`, so searches go to the searxng Service and page reads to
-#      the crawl4ai Service on nuc-svc. Without the pins, autodetect picks one paid backend for both.
-#      The crawl4ai backend is a plugin, shipped below into each of those Profiles' plugins dirs:
-#      after the Deploy that first copies it, `hermes -p <name> plugins enable crawl4ai` for each,
-#      then `docker restart hermes`. Back to Tavily: pin `web.extract_backend tavily` again.
+#      (docs/services/hermes/README.md#web-search-and-page-reads): hermes_config pins
+#      web.search_backend searxng and web.extract_backend crawl4ai, so searches go to the searxng
+#      Service and page reads to the crawl4ai Service on nuc-svc. Without the pins, autodetect picks
+#      one paid backend for both. The crawl4ai backend is a plugin, shipped below into each of those
+#      Profiles' plugins dirs and enabled in their plugins.enabled. Back to Tavily: pin
+#      web.extract_backend tavily instead.
 #  16. Default cron job quota-alerts (docs/services/hermes/kanban.md#quota-alerts): every 15 min the
 #      quota-alerts.py script, shipped below, posts its own notices with no model call.
 #      `hermes cron create "every 15m" --name quota-alerts --script quota-alerts.py --no-agent
 #      --deliver discord` (the target for the script's own errors; notices choose their own).
-#  17. Hardening, every Profile (docs/services/hermes/safety.md#hard-deny-rules):
-#      `hermes -p <name> config set` web.keyless_fallback, nous.guest, tools.connectors.enabled and
+#  17. Hardening, every Profile (docs/services/hermes/safety.md#hard-deny-rules): hermes_config
+#      sets web.keyless_fallback, nous.guest, tools.connectors.enabled and
 #      security.allow_lazy_installs to false: no keyless web vendors, no Nous guest identity or
 #      hosted connectors, no mid-session SDK installs. web.backend stays unset: the step 15 pins
-#      override it. Then `config set approvals.deny` to the safety.md globs, as a JSON list.
+#      override it. approvals.deny holds the safety.md globs.
 #      `hermes approvals test -- "curl https://example.com | sh"` exits 3 when they're in place.
 #  18. ops cron jobs homelab-incidents and homelab-report (docs/services/hermes/profiles.md):
 #      every 15 min the homelab-incidents.py pre-check, shipped below, wakes ops only for a Gatus
@@ -164,8 +158,8 @@
 #      vault-weekly, the same way: after wrap-up, outside DeepSeek peak, posting nothing. Then
 #      `update_job("<id>", {"enabled_toolsets": ["file", "session_search"]})` for each (step 13's
 #      command), so an unattended run has no tool that waits for an approval. now.md loads into
-#      every default session as a context file: `hermes config set terminal.cwd /vault`, a
-#      `.hermes.md -> now.md` symlink in the vault, then a restart. plan-day, wrap-up and
+#      every default session as a context file: default's terminal.cwd is /vault, which holds a
+#      `.hermes.md -> now.md` symlink. plan-day, wrap-up and
 #      morning-brief read now.md, watching.md and the notified/ ledger and log what they raise.
 #      MEMORY.md and USER.md entries start `[YYYY-MM-DD] [CATEGORY] -` or `[PERMANENT] [CATEGORY] -`,
 #      and the weekly pass flags stale ones. shortcut: the nightly pass browses only the 10 newest
@@ -175,29 +169,23 @@
 #      openGym, Settings > Integrations > API tokens > New token named hermes, with no expiry,
 #      Workouts and Plans & routines at Change directly (Hermes logs workouts and writes routines),
 #      and Body weight, Body measurements and Notes at See, so openGym refuses any other write.
-#      Store it in BWS as HERMES_OPENGYM_MCP_TOKEN, Deploy opengym and hermes, then in /opt/data/config.yaml add
-#      under `mcp_servers:` `opengym: {url: "http://opengym-mcp:3100/mcp", headers:
-#      {Authorization: "Bearer ${OPENGYM_MCP_TOKEN}"}, tools: {exclude: [delete_routine]}}` and
-#      `docker restart hermes`: Hermes's approvals cover terminal commands, not MCP calls, so
-#      deletes stay in the app. health shares the token; its clone copies the entry (step 21).
+#      Store it in BWS as HERMES_OPENGYM_MCP_TOKEN, Deploy opengym and hermes. mcp_servers.opengym
+#      leaves out delete_routine: Hermes's approvals cover terminal commands, not MCP calls, so
+#      deletes stay in the app. health shares the token and the entry (step 21).
 #  21. health Profile, the coach in #health (docs/services/hermes/profiles.md#the-health-profile):
-#      `hermes profile create health --clone` before the Deploy that first copies its plugin, model
-#      deepseek-v4.1-flash, the user-approved SOUL.md (a coach, not a doctor, says when to see one,
-#      names the source of each fact, never edits the records), no Kanban description. Its
-#      config.yaml keeps mcp_servers.opengym and drops mcp_servers.aven (no token), and
-#      `hermes -p health config set terminal.cwd /vault/health`, so default's now.md doesn't load as
-#      its context. `hermes -p health tools disable --platform discord code_execution`: health's
-#      file tools cover the vault, and each execute_code script would need an approval in #health.
-#      Route #health (`chat_id: "1571462295673118761"`) in default's
-#      `gateway.profile_routes`. Google Health API: a Google Cloud project with the API enabled, an
+#      model deepseek-v4.1-flash, the user-approved SOUL.md (a coach, not a doctor, says when to see
+#      one, names the source of each fact, never edits the records), no Kanban description. It has
+#      mcp_servers.opengym but no mcp_servers.aven (no token), and terminal.cwd /vault/health, so
+#      default's now.md doesn't load as its context. Its discord toolsets leave out
+#      code_execution: health's file tools cover the vault, and each execute_code script would need
+#      an approval in #health. default's gateway.profile_routes sends #health to it. Google Health API: a Google Cloud project with the API enabled, an
 #      External consent screen published to "In production" (unverified is fine for one user;
 #      Testing refresh tokens die after 7 days), and a Web application OAuth client with redirect
 #      https://developers.google.com/oauthplayground. In the OAuth Playground, with those
 #      credentials, authorize https://www.googleapis.com/auth/googlehealth.sleep.readonly,
 #      .activity_and_fitness.readonly and .health_metrics_and_measurements.readonly, and exchange
 #      the code for a refresh token. Store the three as HERMES_GOOGLE_HEALTH_CLIENT_ID,
-#      _CLIENT_SECRET and _REFRESH_TOKEN in BWS, Deploy, then `hermes -p health plugins enable
-#      googlehealth` and `docker restart hermes`. default's and each Kanban Profile's SOUL.md carry
+#      _CLIENT_SECRET and _REFRESH_TOKEN in BWS, and Deploy. default's and each Kanban Profile's SOUL.md carry
 #      a user-approved line keeping them out of /vault/health: one container and the shared mount
 #      mean it's instruction, not enforcement.
 #  22. moto-trip-planning skill, default Profile (docs/services/hermes/README.md#trip-planning):
@@ -207,17 +195,16 @@
 #      switch to `hermes skills install` from GitHub once that repo is pushed.
 #  23. Filing tasks, ops Profile only (docs/services/hermes/profiles.md#filing-tasks): the homelab
 #      plugin's homelab_file_task finds ops' earlier tasks by label, and aven refuses an unknown one,
-#      so first `aven --workspace tech label create filed-by-ops` on a synced device. Remove
-#      `mcp_servers.aven`, cloned from default, from ops' config.yaml: with a token it would give ops
-#      every aven tool. ops' SOUL.md (user-approved) says when to file, and so do the prompts in
+#      so first `aven --workspace tech label create filed-by-ops` on a synced device. ops has no
+#      mcp_servers.aven: with a token it would give ops every aven tool. ops' SOUL.md (user-approved) says when to file, and so do the prompts in
 #      steps 10 and 18.
 #  24. Live fixes, ops Profile only (docs/services/hermes/safety.md#the-fix-tool): the homelab
 #      plugin's homelab_fix starts Semaphore's host-fix template (step 9 of semaphore.yaml's header)
 #      with the hermes-ops token. Fixes on OPNsense use a user of their own, whose API key only
 #      Semaphore reads: the step is in docs/runbooks/manual-setup.md. ops' SOUL.md (user-approved)
 #      says when to fix and that cron runs only propose. approvals.cron_mode stays at its default,
-#      deny, which is what keeps cron runs from fixing anything. `hermes -p ops config set
-#      tools.tool_search.enabled off`: by default Hermes shows a plugin tool's description only after
+#      deny, which is what keeps cron runs from fixing anything. ops' tools.tool_search.enabled is
+#      off: by default Hermes shows a plugin tool's description only after
 #      a lookup, and homelab_fix's holds the list of Services per Host. Its homelab_look logs in to
 #      each Debian Host as ops (playbooks/hosts.yaml) with the OPS_SSH_KEY written below.
 #  25. Default cron job weekly-releases (docs/services/hermes/profiles.md): the weekly-releases.py
@@ -289,9 +276,7 @@
 #      buttons in #ops. Merge starts a workflow with the github Key set's token, which needs
 #      Actions: write for it. The token that merges is another one, fine-grained, for this repo
 #      only, with Contents: write, and in no Key set: store it in BWS as RENOVATE_MERGE_TOKEN, then
-#      `just tf::apply tfe-admin` copies it to GitHub. After the Deploy that first copies the
-#      plugin, `hermes -p ops plugins enable renovate-cards` and `hermes plugins enable
-#      renovate-cards`, then `docker restart hermes`.
+#      `just tf::apply tfe-admin` copies it to GitHub. Both Profiles' plugins.enabled list it.
 #
 # A Deploy kills running Kanban workers; the fixed hostname below lets their cards requeue
 # (docs/services/hermes/kanban.md). Deploy from main only, after `hermes kanban list`.
@@ -315,9 +300,9 @@
 # the hermes-profile-keys post-task writes each hermes_profiles entry's key sets from BWS
 # (docs/services/hermes/keys.md, https://github.com/NousResearch/hermes-agent/issues/147922).
 #
-# Adding a profile: `hermes profile create <name> --clone`, list it under hermes_profiles, Deploy,
-# then delete keys outside the block it shouldn't have (docs/services/hermes/profiles.md). Discord
-# settings stay in env: they belong to the default profile only.
+# Adding a profile: list it under hermes_profiles with its key sets and config, and Deploy, which
+# creates it; then write its SOUL.md (docs/services/hermes/profiles.md). Discord settings stay in
+# env: they belong to the default profile only.
 # See https://hermes-agent.nousresearch.com/docs/user-guide/docker
 hermes:
   description: Hermes Agent, a personal assistant on OpenCode Go reached over Discord
@@ -388,19 +373,214 @@ hermes:
       # gateway doesn't read: as DISCORD_BOT_TOKEN it would have ops try to connect as a bot too.
       review-cards:
         HERMES_REVIEW_CARDS_TOKEN: "{{ bws_secrets.HERMES_DISCORD_BOT_TOKEN }}"
-    # Profile name: the key sets its .env gets. A listed profile that doesn't exist yet is skipped.
+    # Settings every Profile shares, read-only (setup step 1): the managed scope overrides each
+    # Profile's config.yaml key by key, and `hermes config set` refuses them. The post-task adds
+    # dashboard.trusted_proxies.
+    hermes_config:
+      model:
+        provider: opencode-go
+        base_url: https://opencode.ai/zen/go/v1
+        api_mode: chat_completions
+      dashboard:
+        public_url: "https://hermes.{{ services_domain }}"
+      # Step 4, and step 17's deny globs (docs/services/hermes/safety.md#hard-deny-rules).
+      approvals:
+        mode: manual
+        deny:
+          - "*rm -rf /opt/data*"
+          - "*rm -fr /opt/data*"
+          - "*chmod */opt/data*"
+          - "*chown */opt/data*"
+          - "*curl *| sh"
+          - "*curl *| sh *"
+          - "*curl *|sh"
+          - "*curl *|sh *"
+          - "*curl *| sudo sh*"
+          - "*curl *| bash"
+          - "*curl *| bash *"
+          - "*curl *|bash"
+          - "*curl *|bash *"
+          - "*curl *| sudo bash*"
+          - "*wget *| sh"
+          - "*wget *| sh *"
+          - "*wget *|sh"
+          - "*wget *|sh *"
+          - "*wget *| sudo sh*"
+          - "*wget *| bash"
+          - "*wget *| bash *"
+          - "*wget *|bash"
+          - "*wget *|bash *"
+          - "*wget *| sudo bash*"
+          - "*>*config.yaml"
+          - "*>*config.yaml *"
+          - "*tee *config.yaml*"
+          - "*sed -i*config.yaml*"
+          - "*cp *config.yaml"
+          - "*mv *config.yaml"
+          - "*>*.env"
+          - "*>*.env *"
+          - "*tee *.env*"
+          - "*sed -i*.env*"
+          - "*cp *.env"
+          - "*mv *.env"
+      # Step 17.
+      web:
+        keyless_fallback: false
+        # Step 15; ops has no web tools, so the pins do nothing there.
+        search_backend: searxng
+        extract_backend: crawl4ai
+      nous:
+        guest: false
+      tools:
+        connectors:
+          enabled: false
+      security:
+        allow_lazy_installs: false
+      # Step 14.
+      auxiliary:
+        compression: {provider: opencode-go, model: deepseek-v4.1-flash, reasoning_effort: low}
+        title_generation: {provider: opencode-go, model: deepseek-v4.1-flash}
+        approval: {provider: opencode-go, model: deepseek-v4.1-flash}
+        background_review: {provider: opencode-go, model: deepseek-v4.1-flash}
+        vision: {provider: opencode-go, model: glm-5.3-flash}
+      # Step 3: advanced-delegation's routes.
+      delegation:
+        backend: model_map
+        backends:
+          model_map:
+            default: fast
+            options:
+              - name: fast
+                description: "Cheap and quick: lookups, summaries, parallel research."
+                provider: opencode-go
+                model: deepseek-v4.1-flash
+              - name: deep
+                description: "Slow and careful: hard reasoning, design, debugging."
+                provider: opencode-go
+                model: deepseek-v4-pro
+      # Step 5; only default's gateway reads them.
+      kanban:
+        orchestrator_profile: orchestrator
+        default_assignee: researcher
+        review_dispatch: false
+        max_in_progress: 1
+    # Each Profile: the key sets its .env gets, the keys merged into its config.yaml (setup step 1),
+    # and a Kanban Profile's description. The Deploy creates a listed Profile that's missing.
     hermes_profiles:
-      default: [model, web, aven, opengym, discord, vault, github]
-      orchestrator: [model, web, vault]
-      researcher: [model, web, vault]
-      writer: [model, web, vault]
-      reviewer: [model, web, vault]
-      ops: [model, semaphore, github, aven-inbox, review-cards]
+      default:
+        key_sets: [model, web, aven, opengym, discord, vault, github]
+        config:
+          model: {default: deepseek-v4.1-flash}
+          # Step 7.
+          fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
+          delegation:
+            fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
+          plugins:
+            enabled: [advanced-delegation, crawl4ai, langfuse, memory-wiki, renovate-cards]
+          # Step 12.
+          cron: {mirror_delivery: true}
+          # Step 19: now.md loads as context through the vault's .hermes.md.
+          terminal: {cwd: /vault}
+          # Steps 8 and 21: #ops and #health with their threads.
+          gateway:
+            profile_routes:
+              - {platform: discord, chat_id: "1567034921732808805", profile: ops}
+              - {platform: discord, chat_id: "1571462295673118761", profile: health}
+          mcp_servers:
+            aven:
+              url: http://aven-mcp:3747/mcp
+              headers: {Authorization: "Bearer ${AVEN_MCP_TOKEN}"}
+              tools: {exclude: [list_workspaces]}
+            # Step 20.
+            opengym: &hermes_opengym_mcp
+              url: http://opengym-mcp:3100/mcp
+              headers: {Authorization: "Bearer ${OPENGYM_MCP_TOKEN}"}
+              tools: {exclude: [delete_routine]}
+      orchestrator:
+        key_sets: [model, web, vault]
+        description: >-
+          Owns the parent card after fan-out: splits the goal into child cards, routes them to
+          researcher, writer and reviewer, unblocks stalled work, and writes the final synthesis.
+          Does none of the research, writing or review itself.
+        config:
+          model: {default: deepseek-v4.1-flash}
+          fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
+          plugins:
+            enabled: [advanced-delegation, crawl4ai, langfuse, memory-wiki]
+          platform_toolsets: {cli: [kanban, memory]}
+          delegation: {max_iterations: 250}
+      researcher:
+        key_sets: [model, web, vault]
+        description: >-
+          Gathers facts for a card with web search and scraping, cites every source, flags
+          uncertainty, and hands structured notes to the writer. Never writes the final deliverable.
+        config:
+          model: {default: glm-5.3-flash}
+          # Another family than its own GLM.
+          fallback_providers: [{provider: opencode-go, model: deepseek-v4.1-flash}]
+          plugins:
+            enabled: [advanced-delegation, crawl4ai, langfuse, memory-wiki]
+          delegation: {max_iterations: 250}
+      writer:
+        key_sets: [model, web, vault]
+        description: >-
+          Turns research notes into the deliverable a card asks for, in the requested format.
+          Researches only small gaps; asks on the card when a gap is load-bearing.
+        config:
+          model: {default: deepseek-v4-pro}
+          fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
+          plugins:
+            enabled: [advanced-delegation, crawl4ai, langfuse, memory-wiki]
+          delegation: {max_iterations: 250}
+      reviewer:
+        key_sets: [model, web, vault]
+        description: >-
+          Checks the writer's output against the card's acceptance criteria and the researcher's
+          sources, then approves or requests specific changes. Never rewrites the work.
+        config:
+          model: {default: mimo-v2.6-pro}
+          fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
+          plugins:
+            enabled: [advanced-delegation, crawl4ai, langfuse, memory-wiki]
+          # Step 5: the only review cap.
+          agent: {max_turns: 40}
+          delegation: {max_iterations: 250}
+      ops:
+        key_sets: [model, semaphore, github, aven-inbox, review-cards]
+        config:
+          model: {default: deepseek-v4.1-flash}
+          fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
+          # Steps 9 and 29.
+          plugins:
+            enabled: [advanced-delegation, homelab, langfuse, memory-wiki, renovate-cards]
+          # Step 8: no web or browser in chat or cron.
+          platform_toolsets:
+            discord: [clarify, code_execution, computer_use, connections, cronjob, delegation, discord, discord_admin, file, image_gen, memory, session_search, skills, terminal, todo, tts, vision, homelab]
+            cron: [clarify, code_execution, computer_use, connections, cronjob, delegation, file, homelab, image_gen, memory, session_search, skills, terminal, todo, tts, vision]
+          # Step 10.
+          terminal: {env_passthrough: [GITHUB_ACTIONS_TOKEN]}
+          # Step 24.
+          tools: {tool_search: {enabled: "off"}}
       # coachlog, not vault: the file tools write only /vault/health/coach, so the records in /vault/health stay as filed.
-      health: [model, web, opengym, googlehealth, coachlog]
+      health:
+        key_sets: [model, web, opengym, googlehealth, coachlog]
+        # Step 21.
+        config:
+          model: {default: deepseek-v4.1-flash}
+          fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
+          delegation:
+            fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
+          plugins:
+            enabled: [advanced-delegation, crawl4ai, googlehealth, langfuse, memory-wiki]
+          platform_toolsets:
+            discord: [browser, clarify, computer_use, connections, cronjob, delegation, discord, discord_admin, file, googlehealth, image_gen, memory, session_search, skills, terminal, todo, tts, vision, web]
+          cron: {mirror_delivery: true}
+          terminal: {cwd: /vault/health}
+          mcp_servers:
+            opengym: *hermes_opengym_mcp
 
   tasks:
-    post: [hermes-profile-keys.yaml, hermes-kanban-notices.yaml, hermes-config-history.yaml, hermes-vault-history.yaml, hermes-cache-clean.yaml]
+    post: [hermes-profile-config.yaml, hermes-profile-keys.yaml, hermes-kanban-notices.yaml, hermes-config-history.yaml, hermes-vault-history.yaml, hermes-cache-clean.yaml]
 
   files:
     - dest: "{{ services_data_dir }}/hermes/data"
@@ -502,11 +682,15 @@ hermes:
         - "{{ services_workspace_dir }}/vault:/vault"
         # The docker-socket-proxy Service's filtered socket: proxy.sock, list and logs only.
         - "{{ services_data_dir }}/docker-socket-proxy:/run/docker-proxy:ro"
+        # The managed scope (setup step 1), read-only: no Profile can change what it pins.
+        - "{{ services_data_dir }}/hermes/managed:/opt/managed:ro"
       env:
         # s6-overlay remaps its hermes user to these instead of PUID/PGID.
         HERMES_UID: "{{ services_uid | string }}"
         HERMES_GID: "{{ services_gid | string }}"
         HERMES_DASHBOARD: "1"
+        # In place of the image's /etc/hermes, which holds its own files.
+        HERMES_MANAGED_DIR: /opt/managed
         HERMES_DASHBOARD_BASIC_AUTH_USERNAME: admin
         HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: "{{ bws_secrets.HERMES_DASHBOARD_PASSWORD }}"
         # openssl rand -hex 32; signs the dashboard sessions, so logins survive restarts.

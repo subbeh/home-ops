@@ -28,7 +28,7 @@ A **Profile** is one persona of Hermes: its own model, persona, memory, skills, 
 | `ops` | The homelab specialist, in #ops: checks status and logs, fixes live Hosts and Services after your approval, proposes lasting changes as repo edits and Deploys, files problems that need you as aven inbox tasks | deepseek-v4.1-flash | Default toolsets without web and browser on Discord and in cron jobs, plus the [homelab plugin](#the-homelab-plugin) |
 | `health` | The health coach, in #health: answers from your training, Fitbit data and medical records, naming the source; a coach, not a doctor | deepseek-v4.1-flash | Default toolsets, web search included, plus openGym over MCP ([README.md](README.md#workouts-over-mcp)) and the [googlehealth plugin](#the-health-profile) |
 
-The four Kanban Profiles have no Discord bot of their own: they only work on cards ([kanban.md](kanban.md)). Each has a description, which the orchestrator reads to route work, and a `SOUL.md` persona. Hermes drafted both from a prompt and the user approved them. The default Profile keeps the stock `SOUL.md` plus two approved additions: stay out of the vault's `health/` folder, and send questions about what runs on the vps to #ops, because it sees only its own container. Its `memories/USER.md` holds the user's profile (timezone, location, reply style, brief topics, workday, personal day and quiet hours), which Hermes wrote from a Discord chat. To change it, tell Hermes in Discord: it rewrites the file itself, within `memory.user_char_limit`. The file goes to the model provider every turn.
+The four Kanban Profiles have no Discord bot of their own: they only work on cards ([kanban.md](kanban.md)). Each has a description, which the orchestrator reads to route work and which the Deploy writes from `hermes_profiles` in [`hermes.yaml`](../../../ansible/services/hermes.yaml), and a `SOUL.md` persona. Hermes drafted both from a prompt and the user approved them. The default Profile keeps the stock `SOUL.md` plus two approved additions: stay out of the vault's `health/` folder, and send questions about what runs on the vps to #ops, because it sees only its own container. Its `memories/USER.md` holds the user's profile (timezone, location, reply style, brief topics, workday, personal day and quiet hours), which Hermes wrote from a Discord chat. To change it, tell Hermes in Discord: it rewrites the file itself, within `memory.user_char_limit`. The file goes to the model provider every turn.
 
 `ops` is reached through the #ops route ([README.md](README.md#how-a-message-flows)), not the board. It has no web or browser tools, in chats or cron jobs, because it can Deploy and run commands on every Host, so no web page should reach its context; it names what to look up instead. Its `SOUL.md` was drafted for it and approved by the user. It takes every claim about live state from a homelab tool call made for that message, never from an earlier answer, and in chat it ends a status answer or report with a `Not checked:` line naming what nobody verified. Cron runs leave the line out, because their silent reply must be exactly `[SILENT]`.
 
@@ -69,7 +69,7 @@ default's plan-day skill plans the day's training, but only health can read the 
 
 ### The homelab plugin
 
-Tools that let ops answer "what's down?" or "how did the last Deploy go?" from the homelab itself, and start a Deploy or fix a live Host once the user approves it. The plugin is in the repo at [`ansible/services/data/hermes/homelab/`](../../../ansible/services/data/hermes/homelab/), and each Deploy of hermes copies it into ops' own `plugins/` dir, so no other Profile can load it. It is enabled once by hand (step 9 of the `hermes.yaml` header).
+Tools that let ops answer "what's down?" or "how did the last Deploy go?" from the homelab itself, and start a Deploy or fix a live Host once the user approves it. The plugin is in the repo at [`ansible/services/data/hermes/homelab/`](../../../ansible/services/data/hermes/homelab/), and each Deploy of hermes copies it into ops' own `plugins/` dir, so no other Profile can load it. ops' `plugins.enabled` turns it on (step 9 of the `hermes.yaml` header).
 
 | Tool | Reads |
 |---|---|
@@ -167,7 +167,7 @@ Confusing part: what actually blocks is one meter per window for the whole plan,
 
 Subagents don't spawn subagents of their own (depth 1). `hermes delegation config --show` lists the routes.
 
-**Auxiliary tasks.** Hermes runs side tasks on a model of their own (`auxiliary.<task>` in each Profile's `config.yaml`). On `auto`, a task uses the Profile's main model, so writer and reviewer would spend their small allowances on compaction and titles. In every Profile, compression (at low reasoning effort), title generation, approval and the background review run on deepseek-v4.1-flash instead. Vision runs on glm-5.3-flash, since writer's model reads no images. The other auxiliary tasks stay on `auto`. To see which models a Profile's calls used, side tasks included, run `hermes -p <profile> insights --days 1` and read "Models Used".
+**Auxiliary tasks.** Hermes runs side tasks on a model of their own (`auxiliary.<task>`, set for every Profile in `hermes_config`, [running.md](running.md#config)). On `auto`, a task uses the Profile's main model, so writer and reviewer would spend their small allowances on compaction and titles. In every Profile, compression (at low reasoning effort), title generation, approval and the background review run on deepseek-v4.1-flash instead. Vision runs on glm-5.3-flash, since writer's model reads no images. The other auxiliary tasks stay on `auto`. To see which models a Profile's calls used, side tasks included, run `hermes -p <profile> insights --days 1` and read "Models Used".
 
 **Traces and prices.** The langfuse plugin sends a trace of every main-agent model call to Langfuse Cloud (auxiliary calls aren't traced), with metadata only (`HERMES_LANGFUSE_CAPTURE: metadata`), so chat content stays off it. Hermes knows no prices for opencode-go and sends no cost, so Langfuse computes it from its own model definitions (Settings > Models), one per model at OpenCode Go's off-peak rates; the [go-models cron job](#cron-jobs) says when one no longer matches. Because Go's allowance is counted in dollars at those rates, the cost Langfuse shows is the allowance used. A definition prices only calls made after it exists, and Langfuse doesn't backfill, so earlier calls show no cost.
 
@@ -181,16 +181,13 @@ To read traces through the API, use `/api/public/v2/observations` with a time ra
 - **deepseek-v4.1-flash**: researcher, which runs GLM itself.
 - **Subagents**: the `fast` and `deep` routes (both DeepSeek) fall back to glm-5.3-flash through `delegation.fallback_providers` in default's `config.yaml`. A route with no `fallback_providers` of its own inherits it.
 
-Each Profile keeps its chain in `fallback_providers` in its own `config.yaml`. A Profile cloned from default copies glm-5.3-flash ([Adding a Profile](#adding-a-profile)). `hermes -p <name> fallback list` shows a Profile's chain.
+Each Profile's chain is `fallback_providers` in its `hermes_profiles` entry, and default's and health's subagent chain is `delegation.fallback_providers` there ([running.md](running.md#config)). `hermes -p <name> fallback list` shows a Profile's chain.
 
 To check it, ask for a model OpenCode Go doesn't have: `docker exec hermes hermes chat --oneshot --provider opencode-go -m no-such-model -q "Reply with ok."` should answer from glm-5.3-flash, with a "Model fallback" notice. A bad `OPENCODE_GO_API_KEY` in the exec env doesn't work as a test, since the Profile's `.env` wins.
 
 ## Adding a Profile
 
-1. Check `docker exec hermes hermes kanban list` for running cards, since step 4 restarts the container ([running.md](running.md)).
-2. `docker exec -it hermes hermes profile create <name> --clone`. `--clone` copies default's config, skills and `.env`, including the hardening from setup step 17 ([safety.md](safety.md#hard-deny-rules)).
-3. Set its model (`docker exec -it hermes hermes -p <name> model`), and write its description and `SOUL.md`. The clone copies default's glm-5.3-flash fallback. If the Profile's own model is GLM, set another family with `hermes -p <name> config set fallback_providers '[{provider: opencode-go, model: <model>}]'`.
-4. List it under `hermes_profiles` in [`hermes.yaml`](../../../ansible/services/hermes.yaml) with the Key sets it needs, commit, and Deploy hermes. The Deploy writes its keys ([keys.md](keys.md)).
-5. In its `.env`, delete any key outside the managed block that it shouldn't have: the clone copied default's.
-6. Add one line for each lasting setting to the `hermes.yaml` header, and a row to the table above.
-7. To reach it from Discord, add a `gateway.profile_routes` entry in default's `config.yaml`. Kanban Profiles need no route.
+1. Add it under `hermes_profiles` in [`hermes.yaml`](../../../ansible/services/hermes.yaml): its `key_sets` ([keys.md](keys.md)), its `config` (at least `model.default`, `fallback_providers` from another model family, and `plugins.enabled`), and for a Kanban Profile its `description`. The settings every Profile shares, hardening included ([safety.md](safety.md#hard-deny-rules)), come from `hermes_config` by themselves.
+2. To reach it from Discord, add a `gateway.profile_routes` entry to default's `config`. Kanban Profiles need no route.
+3. Add a row to the table above, commit, and Deploy hermes from `main` ([running.md](running.md#deploying-hermes)). The Deploy creates the Profile, writes its config and keys, and restarts the container.
+4. Write its `SOUL.md` in `/opt/data/profiles/<name>/` (Hermes drafts it, the user approves it).

@@ -14,7 +14,7 @@ Hermes reads the web and runs commands, so a web page can try to steer it (promp
 `approvals.mode` is `manual`. Before a dangerous command, Hermes posts an approval card in Discord (Allow Once, Allow Session, Always Allow, Deny) and waits. No answer within 5 minutes counts as Deny.
 
 - Only users in `DISCORD_ALLOWED_USERS` can press the buttons; text a plugin injects can't approve.
-- Hermes's default mode, `smart`, lets a model approve dangerous commands itself. That's why it's set to `manual` by hand (setup step 4 in [`hermes.yaml`](../../../ansible/services/hermes.yaml)'s header).
+- Hermes's default mode, `smart`, lets a model approve dangerous commands itself. That's why `hermes_config` pins it to `manual`, read-only for every Profile (setup step 4 in [`hermes.yaml`](../../../ansible/services/hermes.yaml)'s header).
 - Runs with nobody to ask, such as cron jobs, get Deny.
 - "Allow Session" and "Always Allow" skip the question for that kind of command from then on. Review `command_allowlist` in `config.yaml` now and then.
 - `approvals.mode: off` and a session's `/yolo` skip approvals. Don't use them.
@@ -22,7 +22,7 @@ Hermes reads the web and runs commands, so a web page can try to steer it (promp
 
 ## Hard deny rules
 
-`approvals.deny` in every Profile's `config.yaml` holds globs for commands no Profile should run. A match is blocked outright, with no approval card, even under `/yolo`. So a mis-tap on a card can't let one through. Setup step 17 in [`hermes.yaml`](../../../ansible/services/hermes.yaml)'s header sets them. Upstream: [security](https://hermes-agent.nousresearch.com/docs/user-guide/security).
+`approvals.deny` holds globs for commands no Profile should run, pinned read-only for every Profile through `hermes_config` ([running.md](running.md#config)). A match is blocked outright, with no approval card, even under `/yolo`. So a mis-tap on a card can't let one through. Setup step 17 in [`hermes.yaml`](../../../ansible/services/hermes.yaml)'s header says why. Upstream: [security](https://hermes-agent.nousresearch.com/docs/user-guide/security).
 
 | Blocks | Globs |
 |---|---|
@@ -33,8 +33,8 @@ Hermes reads the web and runs commands, so a web page can try to steer it (promp
 
 - **Matching**: case-insensitive fnmatch against the whole command and against each command in it (`cd x && rm …`). That's why every glob starts with `*`. `cp` and `mv` match only when the file is the last argument, so copying a config out still works.
 - **Test a change**: `hermes -p <name> approvals test -- "<command>"` runs the real guards without executing anything. Exit 3 means denied.
-- **Not blocked**: `hermes config set` (it doesn't name the file), reads such as `cat config.yaml`, and `curl … | jq` or `| grep sh`.
-- **Terminal only**: the globs see terminal commands, not the write_file and patch tools. Those already refuse the Profile's own `config.yaml`, but not another Profile's. Relative paths, `python -c` and similar also get past the globs. Like the rest of this page, they stop mistakes, not a determined attacker.
+- **Not blocked**: `hermes config set` (it doesn't name the file, though it refuses every key `hermes_config` pins), reads such as `cat config.yaml`, and `curl … | jq` or `| grep sh`.
+- **Terminal only**: the globs see terminal commands, not the write_file and patch tools. Those already refuse the Profile's own `config.yaml`, but not another Profile's; the Deploy writes a Profile's own keys back, and nothing in the container can change the shared ones. Relative paths, `python -c` and similar also get past the globs. Like the rest of this page, they stop mistakes, not a determined attacker.
 
 ## The Docker socket proxy
 
@@ -50,7 +50,7 @@ Hermes may list containers and read their logs, so it can tell what's wrong with
 The vps has 3.8 GB of memory, so a runaway agent could get other Services killed for memory. The container has its own memory and CPU caps in `hermes.yaml`: 2 GiB and 1.5 CPUs.
 
 - **At rest**: about 0.8 GB after a restart, growing to about 1.05 GB over a day. The gateway and the dashboard take about 450 MB each.
-- **Kanban workers**: each running card is a worker process (`agent.managed_worker`, a child of the gateway) of about 290 MB. `kanban.max_in_progress: 1` in the default Profile's `config.yaml` lets one run at a time; the rest wait as `ready`. Two at once froze the gateway, which dropped Discord and killed both workers ([Gateway stalls](#gateway-stalls)).
+- **Kanban workers**: each running card is a worker process (`agent.managed_worker`, a child of the gateway) of about 290 MB. `kanban.max_in_progress: 1`, pinned in `hermes_config`, lets one run at a time; the rest wait as `ready`. Two at once froze the gateway, which dropped Discord and killed both workers ([Gateway stalls](#gateway-stalls)).
 - **Swap**: the vps has a 2 GB swapfile, with `vm.swappiness = 100` ([rebuild-vps.md](../../runbooks/rebuild-vps.md)). Docker lets a capped container swap as much again as its cap, so hermes can reach 2 GiB of RAM plus 2 GiB of swap.
 
 ### Gateway stalls
@@ -99,7 +99,7 @@ What it doesn't stop, which the user accepted over a login limited to the sudo l
 The `ops` Profile's `homelab_fix` runs one command on one live Host: as root over SSH on a Debian Host (the Proxmox Hosts included), or one API call on OPNsense. It starts Semaphore's `host-fix` template, which runs [`host-fix.yaml`](../../../ansible/playbooks/host-fix.yaml), so no SSH or API key enters the hermes container and Semaphore logs every run.
 
 - **Targets**: only a Host in `inventory.yml`. Each hermes Deploy writes the list to `hosts.json` in the plugin dir, with each Host's Services, and the playbook checks again. Anything else is refused before any prompt, and a missing file refuses everything.
-- **Which Services run where**: the plugin puts that list in the tool's description when it loads, so ops knows a home Service is managed, and in which file, without a tool call. That needs `tools.tool_search.enabled: off` in ops' `config.yaml` (step 24 of the `hermes.yaml` header): by default Hermes shows a plugin tool's description only after a lookup. It costs about 1,400 tokens per call. Private Services (`services_private`) are left out because ops posts to Discord, so ops calls a container that isn't listed "not in my list", never unmanaged. It can't read the Service files, so it calls a restart policy or port unchecked unless it read it live.
+- **Which Services run where**: the plugin puts that list in the tool's description when it loads, so ops knows a home Service is managed, and in which file, without a tool call. That needs `tools.tool_search.enabled: off` in ops' config (step 24 of the `hermes.yaml` header): by default Hermes shows a plugin tool's description only after a lookup. It costs about 1,400 tokens per call. Private Services (`services_private`) are left out because ops posts to Discord, so ops calls a container that isn't listed "not in my list", never unmanaged. It can't read the Service files, so it calls a restart policy or port unchecked unless it read it live.
 - **Approval**: the same gate as the Deploy tool, so a Deny, a timeout, an error or a cron run changes nothing, and each call has its own `rule_key`. Cron runs are refused by Hermes's default `approvals.cron_mode: deny`; leave it.
 - **The card shows the exact command**: Discord's card cuts a plugin's text at 300 characters without saying so and still offers Approve, and Hermes masks what looks like a secret while the original runs. So the tool refuses a command that doesn't fit (about 230 characters), that Hermes would mask or rewrite, or that isn't plain ASCII. After a Hermes bump, check that a long command's card still ends with its last line, such as "Files a high-priority task.".
 - **Every change is recorded**: before the run, the tool files a high-priority task in the `home-ops` inbox with the Host, the reason, the command and the repo change that would make it permanent. When aven can't take it, the fix doesn't run. The playbook adds the outcome as a note, with a link to the output, which stays in Semaphore because it can hold secrets. Later commands of the same fix go on the same task.

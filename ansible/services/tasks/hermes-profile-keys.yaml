@@ -18,7 +18,7 @@
     mode: "0600"
     marker: "# {mark} ANSIBLE MANAGED: keys from BWS, edit ansible/services/hermes.yaml"
     block: |-
-      {% for set in hermes_profiles[item.item] %}
+      {% for set in hermes_profiles[item.item].key_sets %}
       {% for key, value in hermes_key_sets[set].items() %}
       {{ key }}={{ value }}
       {% endfor %}

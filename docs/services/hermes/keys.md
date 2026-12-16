@@ -35,11 +35,11 @@ A **Key set** is a named group of secrets a Profile may get. [`hermes.yaml`](../
 | `discord` | `HERMES_DISCORD_BOT_TOKEN` | `DISCORD_BOT_TOKEN`, the bot token from the container env again, for the quota-alerts cron job's `hermes send`: cron strips bot tokens from a script's env, and `hermes send` falls back to the `.env` ([kanban.md](kanban.md#quota-alerts)) |
 | `review-cards` | `HERMES_DISCORD_BOT_TOKEN` | `HERMES_REVIEW_CARDS_TOKEN`, the bot token for ops' renovate-cards plugin, which posts the [merge cards](safety.md#the-merge-cards). The other name is on purpose: with a `DISCORD_BOT_TOKEN` of its own, the gateway would try to connect ops as a bot too, on a token already in use |
 
-`hermes_profiles` says which Key sets each Profile gets. Every Profile gets `model` and `web`, except `ops`, which has no web tools and gets `model`, `semaphore`, `github`, `aven-inbox` and `review-cards`. Only default gets `aven` and `discord`, default and ops get `github`, default and health get `opengym`, and only health gets `googlehealth`. Default and the Kanban Profiles get `vault`; ops and health don't, and only health gets `coachlog`.
+`key_sets` in each `hermes_profiles` entry says which Key sets the Profile gets. Every Profile gets `model` and `web`, except `ops`, which has no web tools and gets `model`, `semaphore`, `github`, `aven-inbox` and `review-cards`. Only default gets `aven` and `discord`, default and ops get `github`, default and health get `opengym`, and only health gets `googlehealth`. Default and the Kanban Profiles get `vault`; ops and health don't, and only health gets `coachlog`.
 
 On each Deploy, the [`hermes-profile-keys`](../../../ansible/services/tasks/hermes-profile-keys.yaml) post-task:
 
-1. Finds each listed Profile's home (`/opt/data` for default, `/opt/data/profiles/<name>` for the rest). A listed Profile that doesn't exist yet is skipped.
+1. Finds each listed Profile's home (`/opt/data` for default, `/opt/data/profiles/<name>` for the rest). The `hermes-profile-config` post-task, which runs first, has created any that were missing ([running.md](running.md#config)).
 2. Writes its keys as a marked block at the end of its `.env` (`# BEGIN ANSIBLE MANAGED ...`), mode `0600`. Lines outside the block, which Hermes itself writes, stay untouched.
 3. Restarts hermes when any block changed, since default and the plugins read `.env` only at startup.
 
@@ -56,7 +56,6 @@ A managed `.env` that Hermes merges into every Profile (`HERMES_MANAGED_DIR`) wa
 The dashboard's Providers > API keys page saves a key into the active Profile's `.env`, outside the managed block. Such a key:
 
 - isn't in BWS, so a rotation never reaches it;
-- is copied once into every Profile cloned later, and goes stale there too;
 - loses to the managed block anyway, because the block comes last in the file and the last value wins.
 
 So never save keys in the dashboard. If one is there, delete its line from the `.env`.
