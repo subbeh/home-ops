@@ -24,6 +24,11 @@ ingress_extra_routes:
     backup: "{{ networks.servers.addresses['pve-nas'] }}"
     port: 8006
     https: true
+  # Cockpit's Files app, only on pve-nas. Its own cert goes unverified too.
+  - service: cockpit
+    address: "{{ networks.servers.addresses['pve-nas'] }}"
+    port: 9090
+    https: true
 
 services_container_defaults:
   state: started

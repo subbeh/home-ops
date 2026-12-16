@@ -85,6 +85,17 @@
         mode: "0644"
         content: ""
 
+    # Cockpit rejects a WebSocket whose Origin isn't listed, so behind HAProxy the login page loads
+    # but the session fails. The :9090 URL stays as a fallback for when OPNsense is down.
+    - name: Allow Cockpit's proxied and direct origins
+      ansible.builtin.copy:
+        dest: /etc/cockpit/cockpit.conf
+        mode: "0644"
+        content: |
+          [WebService]
+          Origins = https://cockpit.{{ ingress_domain }} https://{{ inventory_hostname }}.{{ home_domain }}:9090
+      notify: Restart Cockpit
+
 # Its packages by name, not autoremove: that would also take any other auto-installed package,
 # old proxmox-kernel-* versions included.
 - name: Remove Cockpit from a Host without data pools

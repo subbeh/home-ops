@@ -9,3 +9,8 @@
 
 - name: Reload NFS exports
   ansible.builtin.command: exportfs -ra
+
+- name: Restart Cockpit
+  ansible.builtin.service:
+    name: cockpit
+    state: restarted
