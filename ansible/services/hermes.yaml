@@ -24,8 +24,10 @@
 #   4. approvals.mode manual: the default `smart` lets a model approve dangerous commands; manual
 #      asks in Discord and denies after 5 minutes.
 #   5. Kanban team (docs/services/hermes/kanban.md): Profiles with no own bots;
-#      goals start with `/thread name:<goal> message:/kanban create --triage "<goal>"` in the
-#      home channel, which gives each goal a public thread for its notices. Models: orchestrator
+#      goals start with `/kanban create --triage "<goal>"` in a new Hermes Mobile chat with default,
+#      whose subscription wakes default there on each card event. default has the kanban toolset
+#      (`toolsets` below), and its SOUL.md (user-approved) makes a wake a short status report, and
+#      the goal's own completion a post of its deliverable; it never acts on the board unasked. Models: orchestrator
 #      deepseek-v4.1-flash, researcher glm-5.3-flash, writer deepseek-v4-pro, reviewer
 #      mimo-v2.6-pro (docs/services/hermes/profiles.md says why), and reviewer's agent.max_turns 40.
 #      Hermes drafted each description and SOUL.md; the user approved them. The reviewer's SOUL.md spot-checks about 5 citations
@@ -35,11 +37,10 @@
 #      limit is the only one. shortcut: no cap on review rounds, upgrade if reviewer spend passes
 #      about 10% of mimo's allowance in a month. The kanban keys in hermes_config: orchestrator
 #      owns fanned-out goals, researcher gets unassigned cards, no review dispatch, and one card
-#      at a time. The orchestrator's cli toolsets are kanban and memory only. No ops profile on the board. Discord
-#      subscriptions stay on plain notices; the hermes-kanban-notices post-task keeps it that way.
-#      A notice posts only the summary's first line, so the researcher, writer and reviewer SOUL.md
+#      at a time. The orchestrator's cli toolsets are kanban and memory only. No ops profile on the board.
+#      A notice carries only the summary's first line, so the researcher, writer and reviewer SOUL.md
 #      each write their full output to a markdown file listed in kanban_complete's `artifacts`,
-#      which Discord gets as an upload. Those files go to the vault (docs/services/hermes/vault.md),
+#      which the card keeps as an attachment. Those files go to the vault (docs/services/hermes/vault.md),
 #      in one folder per goal, research/YYYY-MM-DD-<slug>/: researcher and writer SOUL.md write
 #      their notes and deliverable there with sources in frontmatter, the writer adds an index.md
 #      line under `## Research`, and both write only in that folder. The auto-decomposer's cards
@@ -288,8 +289,8 @@
 #      The push connector ships installed, and default, ops and health list it in plugins.enabled;
 #      allow_lazy_installs is off, so where `hermes [-p <profile>] plugins list` lacks it, `hermes
 #      [-p <profile>] plugins install hermes-mobile-app-connector --yes-deps`, then `docker restart
-#      hermes`. The app warns that the Kanban Profiles lack it: on purpose, their notices stay in
-#      Discord. On the phone, with Tailscale
+#      hermes`. The app warns that the Kanban Profiles lack it: on purpose, their notices reach the
+#      phone through default's chat (step 5). On the phone, with Tailscale
 #      connected: Connect to a Self-Hosted Server, the URL without a port, sign in as admin, pick
 #      the agents, then Settings > Notifications > Set up notifications. Pushes go through Nous's
 #      relay, encrypted end to end.
@@ -482,6 +483,8 @@ hermes:
         key_sets: [model, web, aven, opengym, vault, github]
         config:
           model: {default: deepseek-v4.1-flash}
+          # Step 5: Hermes's default plus kanban, for every platform without its own toolset list.
+          toolsets: [hermes-cli, kanban]
           # Step 7.
           fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
           delegation:
@@ -590,7 +593,7 @@ hermes:
             opengym: *hermes_opengym_mcp
 
   tasks:
-    post: [hermes-profile-config.yaml, hermes-profile-keys.yaml, hermes-kanban-notices.yaml, hermes-config-history.yaml, hermes-vault-history.yaml, hermes-cache-clean.yaml]
+    post: [hermes-profile-config.yaml, hermes-profile-keys.yaml, hermes-config-history.yaml, hermes-vault-history.yaml, hermes-cache-clean.yaml]
 
   files:
     - dest: "{{ services_data_dir }}/hermes/data"

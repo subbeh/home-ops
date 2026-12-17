@@ -1,6 +1,5 @@
 ---
 covers:
-  - ansible/services/tasks/hermes-kanban-notices.yaml
   - ansible/services/data/hermes/quota-alerts.py
 ---
 # The Kanban team
@@ -9,10 +8,10 @@ Hermes's [Kanban board](https://hermes-agent.nousresearch.com/docs/user-guide/fe
 
 ## How a goal becomes cards
 
-1. In the Discord home channel, `/thread name:<goal> message:/kanban create --triage "<goal>"` opens a public thread for the goal and creates its root card from inside it ([Goal threads](#goal-threads)). A brief too long for a Discord message goes in [from the CLI](#starting-a-goal-from-the-cli).
+1. In Hermes Mobile, open a new chat with default and send `/kanban create --triage "<goal>"`. That creates the root card and makes the chat the goal's: its notices come back there ([Following a goal in the app](#following-a-goal-in-the-app)).
 2. Triage splits the goal into child cards with dependencies: research first, then writing, then review.
 3. After the split, the **orchestrator** owns the root card (`kanban.orchestrator_profile: orchestrator`). It routes each child to a Profile by its description. A child that names no existing Profile goes to researcher (`kanban.default_assignee`).
-4. The gateway's dispatcher starts a worker for each card that is ready, one at a time (`kanban.max_in_progress`: [safety.md](safety.md#resource-limits)). The worker runs as its Profile, does the job and hands in its full notes or deliverable as a markdown file listed in `kanban_complete`'s `artifacts`, for Discord ([Notices in Discord](#notices-in-discord)). Research notes and deliverables are written to the goal's folder in the vault, so they outlive the board ([vault.md](vault.md#what-the-kanban-team-writes)). The card's `result` field goes unused: it reaches neither Discord nor the next worker. A child card's context carries each done parent's summary and `metadata`, each cut short. A card's scratch workspace is deleted when it completes, but Hermes first copies declared artifacts into the card's attachments.
+4. The gateway's dispatcher starts a worker for each card that is ready, one at a time (`kanban.max_in_progress`: [safety.md](safety.md#resource-limits)). The worker runs as its Profile, does the job and hands in its full notes or deliverable as a markdown file listed in `kanban_complete`'s `artifacts`, which the card keeps as an attachment ([Following a goal in the app](#following-a-goal-in-the-app)). Research notes and deliverables are written to the goal's folder in the vault, so they outlive the board ([vault.md](vault.md#what-the-kanban-team-writes)). The card's `result` field goes unused: it reaches neither the app nor the next worker. A child card's context carries each done parent's summary and `metadata`, each cut short. A card's scratch workspace is deleted when it completes, but Hermes first copies declared artifacts into the card's attachments.
 5. Workers never create cards. Follow-ups go in their summary, and the orchestrator plans them.
 6. When every child is done, the orchestrator writes a short summary on the root card (what was delivered, what is uncertain, what is left) and closes it.
 
@@ -26,25 +25,21 @@ On FAIL, the orchestrator adds two chained cards: a writer fix, then a reviewer 
 
 Review is the costly part of a goal: the reviewer reads everything the others wrote, and re-reads it on every call. So it spot-checks about 5 citations rather than all of them, within a turn cap ([profiles.md](profiles.md)).
 
-## Notices in Discord
+## Following a goal in the app
 
-The chat that created a goal is subscribed to its cards' events: the channel, or the thread when the goal was created inside one. A subscription has a delivery mode:
+`/kanban create` subscribes the chat it runs in to the goal's cards, with delivery mode `notify+wake`. Cards copy their parent's and creator's subscriptions, so cards the orchestrator adds mid-run report to the same chat. In an app chat a plain notice shows nothing, and the wake does the work. On each card event (done, blocked, gave up, sent for review), Hermes:
 
-- `notify`: a plain notice in that chat, with the card's summary and its result files.
-- `notify+wake`: the notice, and the subscribed Profile also takes a turn to act on it.
+1. adds a notice line to the chat, with the card's title and the first line of its summary, cut at 200 characters;
+2. wakes default in that chat for one turn. Its SOUL.md makes that turn a short status report, and on the goal's own completion a post of the deliverable, read from the vault. It never creates, unblocks or completes cards in reply to a notice. It can when you ask: default has the kanban tools (`toolsets` in [`hermes.yaml`](../../../ansible/services/hermes.yaml));
+3. pushes default's reply to the phone through the connector ([mobile.md](mobile.md)).
 
-A notice shows only the card's title and the first line of its summary, cut at 200 characters. The card's result isn't posted. Files reach the channel only as uploads: each path in `kanban_complete`'s `artifacts`, or a file path named in the summary or result. So each worker's SOUL.md tells it to write its full output to a markdown file and list it in `artifacts`. Without that, the researcher once put its whole deliverable in `metadata`, and Discord got a cut-short line. The writer's deliverable and the reviewer's report each end with a `Not checked:` line naming what nobody verified.
+So a goal costs one default turn on deepseek-v4.1-flash per card event, about 5 to 10, besides the team's own work. A card created from the CLI subscribes no chat, so nothing reports on it: start goals from the app.
 
-`/kanban create` always subscribes with `notify+wake`, and cards copy their parent's and creator's subscriptions, so cards the orchestrator adds mid-run get it too. Waking is wrong here: it wakes the default Profile, which has no kanban tools in Discord and digs through `kanban.db` by hand instead of posting the result.
+A notice shows only the first line of a summary, so each worker's SOUL.md tells it to write its full output to a markdown file and list it in `kanban_complete`'s `artifacts`. Without that, the researcher once put its whole deliverable in `metadata`, and the notice got a cut-short line. The writer's deliverable and the reviewer's report each end with a `Not checked:` line naming what nobody verified.
 
-So every Discord subscription is kept on plain `notify`. The [`hermes-kanban-notices`](../../../ansible/services/tasks/hermes-kanban-notices.yaml) post-task, on each Deploy:
+Start each goal in a new chat: the chat is how the quota alerts' review count tells goals apart.
 
-- switches any Discord subscription that isn't `notify` to `notify`;
-- adds two SQLite triggers on the subscription table, which switch every new or changed Discord subscription to `notify` the moment it's written. A Deploy re-adds a missing trigger, for example after an upgrade rebuilt the table.
-
-Before the gateway first creates `kanban.db`, the task does nothing; the next Deploy adds the triggers.
-
-Confusing part: the triggers depend on `kanban.db`'s schema, which an image Version Bump can change. They are a shortcut until Hermes has a setting for notify-only subscriptions.
+Confusing part: the app warns that the Kanban Profiles have no connector. They don't need one: every notice reaches the phone as default's reply.
 
 ## Quota alerts
 
@@ -60,47 +55,9 @@ A stuck card needs this because Hermes requeues a rate-limited run without count
 
 The job runs with `--no-agent` and posts through `hermes send`, so it makes no model call, even when a notice goes out, and still works when the limit has hit every model. A crash in the script pushes its error too. The script reads `kanban.db` and the Langfuse keys in `/opt/data/.env` directly. The push target comes from the app's pairing ([mobile.md](mobile.md)), so it needs no key.
 
-Confusing part: the review count groups cards by their goal's thread, so a goal started in a channel rather than a thread isn't counted, and the spend figure inherits Langfuse's off-peak prices ([profiles.md](profiles.md#models-and-costs)).
+Confusing part: the review count groups cards by the app chat that started their goal, so two goals started in one chat count as one, and the spend figure inherits Langfuse's off-peak prices ([profiles.md](profiles.md#models-and-costs)).
 
 The [morning brief](profiles.md#cron-jobs) covers what these alerts don't: each day it names every blocked card, and every card that hasn't moved for over a day.
-
-## Goal threads
-
-Each goal gets its own thread, so its notices and result uploads stay out of the channel.
-
-- The subscription records the thread the goal was created in, and cards copy it, so every card's notices go there, including cards the orchestrator adds mid-run.
-- The native `/kanban` slash command never opens a thread: run in the channel, its notices land in the channel.
-- Hermes's `/thread` command does both steps at once: it opens the thread, then runs its `message` there as a command.
-- Run it in the home channel. Hermes opens `/thread` without a starter message, which Discord makes a private thread. The bot is denied private threads there ([profiles.md](profiles.md)), so Hermes posts the message in the channel and opens a public thread from it. In other channels the thread is private.
-- Running `/kanban create` inside an existing thread works too.
-
-### Starting a goal from the CLI
-
-A card created from the CLI has no subscription, so its notices go nowhere until you add one.
-
-1. Open a public thread in the home channel and copy its id.
-2. On your machine, create the root card from the brief:
-
-   ```sh
-   ssh vps docker exec -i hermes hermes kanban create '"<title>"' --body-file - --triage < <brief file>
-   ```
-
-3. Right away, subscribe the thread. The cards triage splits off copy the root's subscription, so one added after the split misses them.
-
-   ```sh
-   ssh vps docker exec hermes hermes kanban notify-subscribe <card id> \
-     --platform discord --chat-id <thread id> --thread-id <thread id> --chat-type thread \
-     --parent-chat-id <home channel id> --guild-id <guild id> \
-     --notifier-profile default --delivery-mode notify
-   ```
-
-The home channel id is `DISCORD_HOME_CHANNEL` in [`hermes.yaml`](../../../ansible/services/hermes.yaml). For the guild (server) id, turn on Developer Mode in the Discord client and copy it from the server's menu, or read it from the `delivery_metadata` of an earlier goal's subscription, where it is `scope_id` or `guild_id`:
-
-```sh
-ssh vps docker exec hermes python3 -c "'import sqlite3; [print(*r) for r in sqlite3.connect(\"/opt/data/kanban.db\").execute(\"select delivery_metadata from kanban_notify_subs\")]'"
-```
-
-Confusing part: `--parent-chat-id` and `--guild-id` look optional, but without them the thread matches no Profile route and nothing is delivered. The gateway warns once: `ssh vps docker logs hermes 2>&1 | grep 'kanban notifier'`. Run the same `notify-subscribe` again with both ids on every card that has the broken subscription. It keeps its place in the card's events, so the held notices should then arrive.
 
 ## What a Deploy does to running cards
 

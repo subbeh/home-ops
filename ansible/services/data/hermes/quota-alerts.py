@@ -86,26 +86,26 @@ def check_stuck(db, seen):
 
 
 def review_rounds(db):
-    """Reviewer cards per goal, for goals still open. Every card of a goal shares its thread.
-    The title, one of the goal's cards', tells the notice which goal it is."""
-    # shortcut: goals started in a channel, not a thread, aren't counted; upgrade if those come back.
+    """Reviewer cards per goal, for goals still open. Every card of a goal shares the app chat
+    that started it. The title, one of the goal's cards', tells the notice which goal it is."""
+    # shortcut: two goals started in one app chat count as one; upgrade if that becomes common.
     return db.execute(
-        """SELECT s.thread_id, COUNT(DISTINCT t.id), MIN(t.title) FROM tasks t
+        """SELECT s.chat_id, COUNT(DISTINCT t.id), MIN(t.title) FROM tasks t
            JOIN kanban_notify_subs s ON s.task_id = t.id
-           WHERE t.assignee = 'reviewer' AND t.status != 'archived' AND s.platform = 'discord' AND s.thread_id != ''
-           GROUP BY s.thread_id HAVING COUNT(DISTINCT t.id) >= ? AND SUM(t.status != 'done') > 0""",
+           WHERE t.assignee = 'reviewer' AND t.status != 'archived' AND s.platform = 'local'
+           GROUP BY s.chat_id HAVING COUNT(DISTINCT t.id) >= ? AND SUM(t.status != 'done') > 0""",
         (REVIEW_ROUNDS,),
     ).fetchall()
 
 
 def check_rounds(db, seen):
-    for thread, rounds, title in review_rounds(db):
-        if rounds > seen["rounds"].get(thread, 0):
+    for chat, rounds, title in review_rounds(db):
+        if rounds > seen["rounds"].get(chat, 0):
             post(
                 f"⚠ The goal of card '{title}' is on review round {rounds}. Each round reruns the costliest model over everything "
                 "written so far. To stop it: `hermes kanban block <card> <why>`.",
             )
-            seen["rounds"][thread] = rounds
+            seen["rounds"][chat] = rounds
 
 
 def langfuse_keys():

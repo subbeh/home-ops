@@ -15,7 +15,7 @@ _spec = importlib.util.spec_from_file_location("quota_alerts", _path)
 qa = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(qa)
 
-THREAD = "111"
+CHAT = "local-111"
 
 
 def board():
@@ -28,10 +28,10 @@ def board():
     return db
 
 
-def card(db, id, status="ready", assignee="reviewer", thread=THREAD, runs=()):
+def card(db, id, status="ready", assignee="reviewer", chat=CHAT, runs=()):
     db.execute("INSERT INTO tasks VALUES (?, ?, ?, ?, 'some-model')", (id, f"Title {id}", assignee, status))
-    if thread:
-        db.execute("INSERT INTO kanban_notify_subs VALUES (?, 'discord', ?, ?)", (id, thread, thread))
+    if chat:
+        db.execute("INSERT INTO kanban_notify_subs VALUES (?, 'local', ?, '')", (id, chat))
     for r in runs:
         add_run(db, id, r)
 
@@ -62,7 +62,7 @@ class Post(unittest.TestCase):
 
 
 class Stuck(Base):
-    def test_three_limited_runs_alert_once_in_the_goal_thread(self):
+    def test_three_limited_runs_alert_once(self):
         db = board()
         card(db, "a", runs=[RL, RL, RL])
         qa.check_stuck(db, self.seen)

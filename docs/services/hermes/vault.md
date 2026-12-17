@@ -55,9 +55,9 @@ A Kanban goal's output goes to `research/`, so it outlives the board ([kanban.md
 - **orchestrator**: names the folder on every card it adds, fix cards included. Its closing summary gives the deliverable's path.
 - **researcher**: writes its notes there as `notes-<topic>.md`.
 - **writer**: writes the deliverable there as `<slug>.md`, and adds one line for it under `## Research` in `index.md`. A fix card overwrites the same file, and the hourly history keeps the earlier draft.
-- **reviewer**: never writes to the vault. Its report goes to Discord only.
+- **reviewer**: never writes to the vault. Its report stays on its card, as an attachment.
 
-Notes and deliverables start with YAML frontmatter: `title`, `date`, `card` (the card id) and `sources` (every URL cited). The worker lists the file's vault path in `kanban_complete`'s `artifacts`, and Discord uploads it from there.
+Notes and deliverables start with YAML frontmatter: `title`, `date`, `card` (the card id) and `sources` (every URL cited). The worker lists the file's vault path in `kanban_complete`'s `artifacts`, and the card keeps a copy as an attachment.
 
 Researcher and writer write only inside their goal's folder, plus the writer's `index.md` line: never in `raw/`, `entities/` or another folder the `llm-wiki` skill uses, and never in another goal's folder. That is by instruction only: the shared filesystem doesn't enforce it.
 

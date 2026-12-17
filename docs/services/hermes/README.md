@@ -52,7 +52,7 @@ Why one container and not one per bot: the vps has little memory free, and each 
 4. Two routes exist: #ops and its threads go to the **ops** Profile, and #health and its threads to the **health** Profile. Every other message falls to the **default** Profile: routing isn't a deny list, so the Discord allowlist is what keeps strangers out.
 5. A route whose target Profile doesn't exist makes the gateway reject the message. It doesn't fall back to default.
 6. That Profile answers. It may spawn subagents on cheaper or stronger models ([profiles.md](profiles.md)), and it asks you in Discord before any dangerous command ([safety.md](safety.md)).
-7. `/thread name:<goal> message:/kanban create --triage "<goal>"` hands a goal to the Kanban team instead. It opens a thread for the goal, and results come back there as notices ([kanban.md](kanban.md)).
+7. `/kanban create --triage "<goal>"`, sent in a new Hermes Mobile chat with default, hands a goal to the Kanban team instead. Its progress and deliverable come back in that chat ([kanban.md](kanban.md)).
 
 Upstream: [multi-profile gateways](https://hermes-agent.nousresearch.com/docs/user-guide/multi-profile-gateways).
 
@@ -118,7 +118,7 @@ The default Profile's **moto-trip-planning** skill plans a multi-day motorcycle 
 |---|---|
 | [profiles.md](profiles.md) | Which Profiles exist, their models and jobs, cron jobs, model costs and Langfuse, how to add a Profile |
 | [keys.md](keys.md) | How keys get from Bitwarden into each Profile, and why not through the dashboard |
-| [kanban.md](kanban.md) | How a goal becomes cards, the review loop, Discord notices, quota alerts, what a Deploy does to running cards |
+| [kanban.md](kanban.md) | How a goal becomes cards, the review loop, following a goal in the app, quota alerts, what a Deploy does to running cards |
 | [safety.md](safety.md) | Approvals, the socket proxy, resource limits, what one Profile can see of another, how ops looks at, Deploys and fixes live Hosts |
 | [mobile.md](mobile.md) | How the phone app reaches Hermes, its sign-in, setup, and what still needs Discord |
 | [vault.md](vault.md) | Where the notes vault lives, which Profiles write it, the notes Hermes keeps there, its hourly history and how to roll a note back |

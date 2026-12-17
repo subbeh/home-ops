@@ -40,7 +40,7 @@ Step 30 in `hermes.yaml`'s header has the commands. In short:
 3. On the phone, install the app published by Nous Research: "Hermes Agent by Nous Research" on Google Play, linked from <https://hermesagent.com/mobile>. Look-alike apps exist, with names like "Hermes Mobile", so don't install one found by a store search. Connect to a Self-Hosted Server, enter the URL without a port, sign in as `admin`, and pick the agents.
 4. Under Settings > Notifications, set up notifications and send a test.
 
-Confusing part: the app's notification settings warn that orchestrator, researcher, reviewer and writer don't have the connector ready. That's on purpose: they never chat with you, and their notices stay in Discord's goal threads ([kanban.md](kanban.md)) until those move to the app.
+Confusing part: the app's notification settings warn that orchestrator, researcher, reviewer and writer don't have the connector ready. That's on purpose: they never chat with you, and their notices reach the phone as default's replies in the chat that started the goal ([kanban.md](kanban.md#following-a-goal-in-the-app)).
 
 ## Checks
 
@@ -55,6 +55,6 @@ The app takes chat in any Profile, approval prompts and notifications. These sti
 | Carried by Discord | In the app |
 |---|---|
 | Cron deliveries (`--deliver discord[:channel]`) | `--deliver inbox` files an agent run in the Profile's Inbox; `--deliver push`, from the connector, for script-only jobs. In use |
-| Kanban goal threads and their result uploads ([kanban.md](kanban.md)) | No equivalent yet |
+| Kanban goal threads and their result uploads ([kanban.md](kanban.md)) | The app chat that started the goal: default reports each card event there and posts the deliverable. In use |
 | quota-alerts' `hermes send` | `push`, in use |
 | Gatus's `gateway_platforms.discord` check | Goes with the bot |
