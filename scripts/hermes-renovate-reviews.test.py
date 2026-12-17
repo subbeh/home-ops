@@ -67,6 +67,14 @@ class Main(unittest.TestCase):
         self.run_main(*(pr(n, "`1.0` → `2.0`") for n in (1, 8, 9)))
         self.assertEqual(json.loads(self.cards.read_text()), {"1": {"title": "update 1", "url": "https://x/pull/1", "head": "sha1"}})
 
+    def test_offers_a_pr_until_it_closes_or_changes(self):
+        self.run_main(pr(1, "`1.0` → `2.0`"), pr(2, "`1.0` → `2.0`"))
+        self.cards.write_text(json.dumps({"1": {"head": "sha1", "verdict": "✅"}}))  # 2 was skipped
+        self.run_main(pr(1, "`1.0` → `2.0`"), pr(2, "`1.0` → `2.0`"))
+        self.assertEqual(json.loads(self.cards.read_text()), {"1": {"head": "sha1", "verdict": "✅"}})
+        self.run_main(pr(2, "`1.0` → `2.1`"))
+        self.assertEqual(list(json.loads(self.cards.read_text())), ["2"])
+
 
 if __name__ == "__main__":
     unittest.main()

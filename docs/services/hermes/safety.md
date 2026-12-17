@@ -119,19 +119,18 @@ What a fix can break on its way:
 
 A run is stopped after 30 minutes. Until then it holds Semaphore's one slot, so Auto-deploys wait.
 
-## The merge cards
+## Merging from the app
 
-The daily `renovate-reviews` job ([profiles.md](profiles.md#cron-jobs)) posts each PR it reviewed as a card in #ops, with ops' verdict and the buttons **Merge** and **Skip**. Merge starts the [`merge-renovate.yaml`](../../../.github/workflows/merge-renovate.yaml) workflow, which checks the PR itself, merges it and so starts its Auto-deploy ([automation.md](../../automation.md#merge-by-card-githubworkflowsmerge-renovateyaml)). The [renovate-cards plugin](../../../ansible/services/data/hermes/renovate-cards/) does both halves: in ops it posts the cards, in default, which owns the Discord bot, it handles the buttons.
+The daily `renovate-reviews` job ([profiles.md](profiles.md#cron-jobs)) files its review in ops' Inbox in [Hermes Mobile](mobile.md), with a push. To merge, type `/renovate` in an ops chat in the app: it offers each reviewed PR, marked ✅ or ⚠️, then shows the one you pick with ops' verdict and asks **Merge**, **Skip** or **Cancel**. Merge starts the [`merge-renovate.yaml`](../../../.github/workflows/merge-renovate.yaml) workflow, which checks the PR itself, merges it and so starts its Auto-deploy ([automation.md](../../automation.md#merge-from-the-app-githubworkflowsmerge-renovateyaml)). The [renovate-cards plugin](../../../ansible/services/data/hermes/renovate-cards/), in ops only, does both halves: it keeps each PR's verdict from the job's answer, and it runs `/renovate`.
 
-- **No model between click and merge**: the release notes a verdict is based on are other people's text, so they could talk ops into a wrong ✅, but not into a merge. A button carries only the PR number and the reviewed commit, both from the job's pre-check script, never from the answer.
-- **Who can click**: only the ids in `DISCORD_ALLOWED_USERS`. Anyone else is told so, and nothing happens.
-- **Cards don't expire**: the button itself holds all the card needs, so it still works after a restart. Skip takes the buttons away; a new version gets a new review and a new card.
-- **The outcome lands on the card**: merged, or why the workflow refused. A refused or failed card keeps its buttons, so you can press Merge again, for example once the checks are green.
-- **No card** for a PR the workflow would refuse anyway, such as semaphore, hermes or a collection: its verdict stays in the review message, and you merge it by hand. The same goes for a verdict whose card couldn't be posted.
+- **No model between pick and merge**: the release notes a verdict is based on are other people's text, so they could talk ops into a wrong ✅, but not into a merge. `/renovate` is a plugin command, so no model runs it, and the PR number and reviewed commit it merges come from the job's pre-check script, never from the answer.
+- **Who can merge**: a session in the app, or another Webapp client, which signs in with the dashboard's password ([mobile.md](mobile.md#sign-in)). The command refuses in a messaging chat such as Discord, whoever types it. Only a picked **Merge** merges: no answer, a timeout, Cancel or anything typed merges nothing.
+- **A PR stays offered** until it's merged or skipped, or closes. Skip drops it until a new version gets a new review. A refused or failed merge keeps it, so you can try again, for example once the checks are green. The outcome, merged or why the workflow refused, is the command's reply.
+- **Not offered**: a PR the workflow would refuse anyway, such as semaphore, hermes or a collection. Its verdict is only in the review, and you merge it by hand.
 
 Known limits:
 
-- **The workflow is the guard, not the button**: any Profile with a terminal can read `GITHUB_ACTIONS_TOKEN` and start a merge without a click, and ops has it in its terminal's env. What it can merge that way is a Renovate PR that passes every check in the workflow.
+- **The workflow is the guard, not the command**: a `hermes chat` on the gateway counts as local too, so any Profile with a terminal can run `/renovate` and answer its prompts. It can also read `GITHUB_ACTIONS_TOKEN` and start a merge without `/renovate`, and ops has it in its terminal's env. What it can merge that way is a Renovate PR that passes every check in the workflow.
 - **The token covers all the user's repos**: with Actions: write it can start, re-run or cancel workflow runs in any of them. The user accepted that over a second token for this repo only. It can't push or merge anywhere.
 - **`main` has no branch protection**: nothing but the workflow's checks stands between the merge token and `main`. That token is in Bitwarden and GitHub Actions, and in no Key set, so no Profile's `.env` holds it. A hijacked Profile could still reach it the long way, through ops' Semaphore token: Semaphore's Bitwarden account reads every Service secret ([above](#what-one-profile-can-see-of-another)).
-- **A PR that changes without a new version**, for example when Renovate rebases it or a rebuilt tag moves its digest, isn't reviewed again, so its card answers "the PR changed since the review". Merge it on GitHub.
+- **A PR that changes without a new version**, for example when Renovate rebases it or a rebuilt tag moves its digest, isn't reviewed again, so its merge answers "the PR changed since the review". Merge it on GitHub.

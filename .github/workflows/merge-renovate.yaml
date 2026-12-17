@@ -1,8 +1,8 @@
 ---
-# Merges one Renovate PR, started by the Merge button on Hermes's review card
-# (docs/services/hermes/safety.md#the-merge-cards). Whoever holds Hermes's token can start this
-# without a click, so the checks below are the guard, not the button.
-# The last line each run prints (Merged or Refused) ends up on the card.
+# Merges one Renovate PR, started by Merge in Hermes's /renovate command
+# (docs/services/hermes/safety.md#merging-from-the-app). Whoever holds Hermes's token can start this
+# without the command, so the checks below are the guard, not the command.
+# The last line each run prints (Merged or Refused) is the command's reply.
 name: Merge Renovate PR
 
 on:

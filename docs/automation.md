@@ -23,7 +23,7 @@ The hosted Mend Renovate GitHub App ("Renovate Only", mode "Scan and Alert") rea
 | mise tools (`.mise/config.toml`) | built-in | minor + patch, straight to `main` (no PR, no checks: those only run on PRs) |
 | Ansible collections (`requirements.yml`) | built-in | never; `oxlorg.opnsense` moves with the OPNsense firmware, and its PRs say so |
 
-Anything not listed (e.g. minor or major image bumps) waits for a manual merge. Meilisearch minor and major bumps don't even open a PR until you tick them under "Pending Approval" on the dashboard: an upgrade needs one start with `--upgrade-db`, and should follow the version karakeep's compose file pins. SearXNG's tags are a date plus a commit, compared by date only: a new day is a patch and automerges, a new month or year waits. unifi's MongoDB never gets a PR past the newest version the UniFi Network Application supports, because Mongo can't be downgraded. A merged Renovate PR Auto-deploys no matter who merged it. Hermes reviews the waiting ones each morning and posts most of them in Discord as [a card with a Merge button](#merge-by-card-githubworkflowsmerge-renovateyaml).
+Anything not listed (e.g. minor or major image bumps) waits for a manual merge. Meilisearch minor and major bumps don't even open a PR until you tick them under "Pending Approval" on the dashboard: an upgrade needs one start with `--upgrade-db`, and should follow the version karakeep's compose file pins. SearXNG's tags are a date plus a commit, compared by date only: a new day is a patch and automerges, a new month or year waits. unifi's MongoDB never gets a PR past the newest version the UniFi Network Application supports, because Mongo can't be downgraded. A merged Renovate PR Auto-deploys no matter who merged it. Hermes reviews the waiting ones each morning and posts most of them in Discord as [a card with a Merge button](#merge-from-the-app-githubworkflowsmerge-renovateyaml).
 
 - **Release age**: updates younger than 3 days wait on the dashboard under "Pending Status Checks"; the PR's `renovate/stability-days` check turns green once they're old enough. Releases without a timestamp (most digests) aren't held.
 - **Pin digest PRs** ("pin dependencies") add `@sha256:` to new or unpinned images. They never automerge. Merging one Auto-deploys every Service it touches (but never Semaphore), which recreates their containers with the same image.
@@ -66,9 +66,9 @@ GitHub secrets it needs, all written by `terraform/tfe-admin` ([terraform.md](te
 
 The Semaphore project and template IDs aren't secret; they're in the workflow's `env`.
 
-## Merge by card (`.github/workflows/merge-renovate.yaml`)
+## Merge from the app (`.github/workflows/merge-renovate.yaml`)
 
-The Merge button on Hermes's review card ([services/hermes/safety.md](services/hermes/safety.md#the-merge-cards)) starts this workflow with the PR number and the commit that was reviewed. It squash-merges the PR, and the merge starts the Auto-deploy like any other. It refuses unless all of these hold:
+Merge in Hermes Mobile's `/renovate` ([services/hermes/safety.md](services/hermes/safety.md#merging-from-the-app)) starts this workflow with the PR number and the commit that was reviewed. It squash-merges the PR, and the merge starts the Auto-deploy like any other. It refuses unless all of these hold:
 
 - `renovate[bot]` opened the PR, from a branch of this repo, and it's open against `main`.
 - Its head is still the reviewed commit. GitHub checks that once more while merging.

@@ -54,8 +54,7 @@ The app takes chat in any Profile, approval prompts and notifications. These sti
 
 | Carried by Discord | In the app |
 |---|---|
-| Cron deliveries (`--deliver discord[:channel]`) | `--deliver inbox` files an agent run in the Profile's Inbox; `--deliver push`, from the connector, for script-only jobs. In use, except `renovate-reviews`, which stays with its merge cards in #ops |
+| Cron deliveries (`--deliver discord[:channel]`) | `--deliver inbox` files an agent run in the Profile's Inbox; `--deliver push`, from the connector, for script-only jobs. In use |
 | Kanban goal threads and their result uploads ([kanban.md](kanban.md)) | No equivalent yet |
-| Renovate merge cards and their buttons ([safety.md](safety.md#the-merge-cards)) | No equivalent yet |
 | quota-alerts' `hermes send` | `push`, in use |
 | Gatus's `gateway_platforms.discord` check | Goes with the bot |
