@@ -52,7 +52,7 @@ Why one container and not one per bot: the vps has little memory free, and each 
 4. Two routes exist: #ops and its threads go to the **ops** Profile, and #health and its threads to the **health** Profile. Every other message falls to the **default** Profile: routing isn't a deny list, so the Discord allowlist is what keeps strangers out.
 5. A route whose target Profile doesn't exist makes the gateway reject the message. It doesn't fall back to default.
 6. That Profile answers. It may spawn subagents on cheaper or stronger models ([profiles.md](profiles.md)), and it asks you in Discord before any dangerous command ([safety.md](safety.md)).
-7. `/kanban create --triage "<goal>"`, sent in a new Hermes Mobile chat with default, hands a goal to the Kanban team instead. Its progress and deliverable come back in that chat ([kanban.md](kanban.md)).
+7. Asking default, in a new Hermes Mobile chat, to start a goal with `kanban_create` and triage on hands it to the Kanban team instead. Its progress and deliverable come back in that chat ([kanban.md](kanban.md)).
 
 Upstream: [multi-profile gateways](https://hermes-agent.nousresearch.com/docs/user-guide/multi-profile-gateways).
 

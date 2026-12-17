@@ -8,7 +8,7 @@ Hermes's [Kanban board](https://hermes-agent.nousresearch.com/docs/user-guide/fe
 
 ## How a goal becomes cards
 
-1. In Hermes Mobile, open a new chat with default and send `/kanban create --triage "<goal>"`. That creates the root card and makes the chat the goal's: its notices come back there ([Following a goal in the app](#following-a-goal-in-the-app)).
+1. In Hermes Mobile, open a new chat with default (titled Steward in the app) and send `Use kanban_create with triage on to start this as a Kanban goal, and do nothing else: <goal>`. default's `kanban_create` creates the root card and makes the chat the goal's: its notices come back there ([Following a goal in the app](#following-a-goal-in-the-app)). The `/kanban create` slash command doesn't work there: app chats run only `/kanban`'s read verbs (`list`, `show`, `stats` and the like), and the app answers "This Hermes gateway doesn't support that action".
 2. Triage splits the goal into child cards with dependencies: research first, then writing, then review.
 3. After the split, the **orchestrator** owns the root card (`kanban.orchestrator_profile: orchestrator`). It routes each child to a Profile by its description. A child that names no existing Profile goes to researcher (`kanban.default_assignee`).
 4. The gateway's dispatcher starts a worker for each card that is ready, one at a time (`kanban.max_in_progress`: [safety.md](safety.md#resource-limits)). The worker runs as its Profile, does the job and hands in its full notes or deliverable as a markdown file listed in `kanban_complete`'s `artifacts`, which the card keeps as an attachment ([Following a goal in the app](#following-a-goal-in-the-app)). Research notes and deliverables are written to the goal's folder in the vault, so they outlive the board ([vault.md](vault.md#what-the-kanban-team-writes)). The card's `result` field goes unused: it reaches neither the app nor the next worker. A child card's context carries each done parent's summary and `metadata`, each cut short. A card's scratch workspace is deleted when it completes, but Hermes first copies declared artifacts into the card's attachments.
@@ -27,7 +27,7 @@ Review is the costly part of a goal: the reviewer reads everything the others wr
 
 ## Following a goal in the app
 
-`/kanban create` subscribes the chat it runs in to the goal's cards, with delivery mode `notify+wake`. Cards copy their parent's and creator's subscriptions, so cards the orchestrator adds mid-run report to the same chat. In an app chat a plain notice shows nothing, and the wake does the work. On each card event (done, blocked, gave up, sent for review), Hermes:
+`kanban_create` subscribes the chat it runs in to the goal's cards, with delivery mode `notify+wake`. Cards copy their parent's and creator's subscriptions, so cards the orchestrator adds mid-run report to the same chat. In an app chat a plain notice shows nothing, and the wake does the work. On each card event (done, blocked, gave up, sent for review), Hermes:
 
 1. adds a notice line to the chat, with the card's title and the first line of its summary, cut at 200 characters;
 2. wakes default in that chat for one turn. Its SOUL.md makes that turn a short status report, and on the goal's own completion a post of the deliverable, read from the vault. It never creates, unblocks or completes cards in reply to a notice. It can when you ask: default's app chats have the kanban tools, through the `platform_toolsets.cli` list Hermes keeps in its `config.yaml`. Its Discord chats don't;
