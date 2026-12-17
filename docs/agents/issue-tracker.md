@@ -42,8 +42,8 @@ Read it as in **Read an issue** above.
 
 Used by `/wayfinder`. The **map** is a single epic task with **child** tasks as tickets.
 
-- **Map**: an epic labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog in its description. `aven add --project home-ops --epic --label wayfinder:map "<title>"`.
-- **Child ticket**: a task added to the map with `aven epic add <child> <map>`. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`).
+- **Map**: an epic labelled `wayfinder-map` (aven turns `:` in a label into `-`), holding the Notes / Decisions-so-far / Fog in its description. `aven add --project home-ops --epic --label wayfinder-map "<title>"`.
+- **Child ticket**: a task added to the map with `aven epic add <child> <map>`. Labels: `wayfinder-<type>` (`research`/`prototype`/`grilling`/`task`).
 - **Blocking**: `aven dep add <blocked> <blocker>`. A ticket is unblocked when every blocker is done or canceled.
 - **Frontier query**: `aven epic list <map>`, keep the open children that `aven list --ready --project home-ops` also shows and that aren't `active`; first in map order wins.
 - **Claim**: `aven edit <ref> --status active`, the session's first write.
