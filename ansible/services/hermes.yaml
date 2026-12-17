@@ -285,9 +285,11 @@
 #      default's webapp keys turn on at https://hermes-app.vps.sbbh.cloud, tailnet-only like every
 #      traefik route. Sign-in is the dashboard's basic auth env below, which the Webapp shares; no
 #      Nous login, as its token could spend Portal credits from any Profile's terminal.
-#      allow_lazy_installs is off, so install the push connector by hand: `hermes [-p <profile>]
-#      plugins install hermes-mobile-app-connector --yes-deps` for default, ops and health, whose
-#      plugins.enabled list it, then `docker restart hermes`. On the phone, with Tailscale
+#      The push connector ships installed, and default, ops and health list it in plugins.enabled;
+#      allow_lazy_installs is off, so where `hermes [-p <profile>] plugins list` lacks it, `hermes
+#      [-p <profile>] plugins install hermes-mobile-app-connector --yes-deps`, then `docker restart
+#      hermes`. The app warns that the Kanban Profiles lack it: on purpose, their notices stay in
+#      Discord. On the phone, with Tailscale
 #      connected: Connect to a Self-Hosted Server, the URL without a port, sign in as admin, pick
 #      the agents, then Settings > Notifications > Set up notifications. Pushes go through Nous's
 #      relay, encrypted end to end.

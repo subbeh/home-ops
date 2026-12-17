@@ -36,9 +36,11 @@ covers:
 Step 30 in `hermes.yaml`'s header has the commands. In short:
 
 1. Deploy hermes, which pins the image, turns on the Webapp and adds the route.
-2. Install the connector plugin in default, ops and health, then restart. `security.allow_lazy_installs` is off, so it isn't installed automatically.
+2. Check that `hermes -p <profile> plugins list` shows the connector plugin in default, ops and health. It ships installed, but `security.allow_lazy_installs` is off, so nothing puts it back once it's gone: install it and restart where it's missing.
 3. On the phone, install the app published by Nous Research: "Hermes Agent by Nous Research" on Google Play, linked from <https://hermesagent.com/mobile>. Look-alike apps exist, with names like "Hermes Mobile", so don't install one found by a store search. Connect to a Self-Hosted Server, enter the URL without a port, sign in as `admin`, and pick the agents.
 4. Under Settings > Notifications, set up notifications and send a test.
+
+Confusing part: the app's notification settings warn that orchestrator, researcher, reviewer and writer don't have the connector ready. That's on purpose: they never chat with you, and their notices stay in Discord's goal threads ([kanban.md](kanban.md)) until those move to the app.
 
 ## Checks
 
