@@ -35,12 +35,12 @@ Follow [Adding a Profile](../../../docs/services/hermes/profiles.md#adding-a-pro
 
 The `cron create` commands in the `hermes.yaml` header are working examples; the rules are in [Cron jobs](../../../docs/services/hermes/profiles.md#cron-jobs).
 
-- **Deliver**: `--deliver discord` posts to the home channel, `--deliver discord:<chat id>` to another channel.
-- **Threads**: with `cron.mirror_delivery` on, a home-channel run opens a thread, which can end up private. A job that should post a plain message gets `attach_to_session: false` (header step 13 has the command).
+- **Deliver**: `--deliver inbox` files an agent run in the Profile's app Inbox, `--deliver push` pushes a notification (the only app target for a script-only job). Add `--failure-deliver push` to inbox jobs.
+- **Replies**: replying to an Inbox item continues the run's session, with the chat's toolsets rather than the job's.
 - **Pre-check scripts** get a scrubbed env: pass a key through with `terminal.env_passthrough` in the Profile's `hermes_profiles` config. Ship the script from the repo through `hermes.yaml`, as `actions-failures.py` is.
-- **Unattended jobs**: a job nobody answers, such as vault-nightly, gets a per-job `enabled_toolsets` list of tools that never wait for an approval, and `--deliver local --failure-deliver discord` when it should post nothing (header step 19).
-- **No-model jobs**: `--no-agent` runs only the script and delivers its stdout. To post somewhere else, such as a goal's thread, the script calls `hermes send -t discord:<chat id>` itself, as `quota-alerts.py` does.
-- **Test** with `hermes [-p <profile>] cron run <id>` and check Discord. Test a delivery change with a throwaway job, and remove it afterwards.
+- **Unattended jobs**: a job nobody answers, such as vault-nightly, gets a per-job `enabled_toolsets` list of tools that never wait for an approval, and `--deliver local --failure-deliver push` when it should post nothing (header step 19).
+- **No-model jobs**: `--no-agent` runs only the script and delivers its stdout. To send several notices, the script calls `hermes send -t push` itself, as `quota-alerts.py` does.
+- **Test** with `hermes [-p <profile>] cron run <id>` and check the app. Test a delivery change with a throwaway job, and remove it afterwards.
 
 ## Hermes skills
 

@@ -47,7 +47,7 @@ Why one container and not one per bot: the vps has little memory free, and each 
 ## How a message flows
 
 1. You post in Discord. Only the users in `DISCORD_ALLOWED_USERS` get an answer.
-2. In the home channel (`DISCORD_HOME_CHANNEL`), Hermes answers without being mentioned and opens a thread for each conversation. Scheduled messages are delivered there too. Elsewhere, mention the bot.
+2. In the home channel (`DISCORD_HOME_CHANNEL`), Hermes answers without being mentioned and opens a thread for each conversation. Scheduled jobs deliver to the [Hermes Mobile app](mobile.md), except the Renovate merge cards. Elsewhere, mention the bot.
 3. The gateway runs in multiplexed mode: one bot serves several Profiles. It checks `gateway.profile_routes` in the default Profile's `config.yaml` for a route matching the channel, thread or user. The most specific match wins, and a channel route also covers that channel's threads.
 4. Two routes exist: #ops and its threads go to the **ops** Profile, and #health and its threads to the **health** Profile. Every other message falls to the **default** Profile: routing isn't a deny list, so the Discord allowlist is what keeps strangers out.
 5. A route whose target Profile doesn't exist makes the gateway reject the message. It doesn't fall back to default.
