@@ -47,9 +47,10 @@ class Plugin(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def renovate(self, *answers, platform="local", outcome="Merged, its Auto-deploy follows."):
+    def renovate(self, *answers, platform="local", outcome="Merged, its Auto-deploy follows.", posted=False):
         ctx = mock.Mock()
         ctx.ask_choice.side_effect = answers
+        ctx.post_message.return_value.ok = posted
         with mock.patch.object(cards, "merge", return_value=outcome) as merge:
             reply = cards.renovate(ctx, platform)
         return reply, merge, ctx
@@ -70,27 +71,33 @@ class Verdicts(Plugin):
 
 class Renovate(Plugin):
     def test_only_the_app_merges(self):
-        reply, merge, ctx = self.renovate("1", "Merge", platform="discord")
+        reply, merge, ctx = self.renovate("1", "merge", platform="discord")
         self.assertEqual(reply, "/renovate works only in Hermes Mobile.")
         merge.assert_not_called()
         ctx.ask_choice.assert_not_called()
 
     def test_merge_drops_the_pr(self):
-        reply, merge, _ = self.renovate("2", "Merge")
+        reply, merge, ctx = self.renovate("2", "merge")
         merge.assert_called_once_with("2", HEAD)
         self.assertEqual(reply, "✅ #2: Merged, its Auto-deploy follows.")
         self.assertEqual(list(cards.pending()), ["1"])
+        self.assertEqual([c["label"] for c in ctx.ask_choice.call_args.args[1]], ["Merge #2", "Skip #2", "Cancel"])
+
+    def test_the_outcome_stays_in_the_chat(self):
+        reply, _, ctx = self.renovate("1", "merge", posted=True)
+        self.assertIsNone(reply)
+        ctx.post_message.return_value.edit.assert_called_once_with("✅ #1: Merged, its Auto-deploy follows.")
 
     def test_refusal_keeps_the_pr_and_skip_drops_it(self):
-        reply, _, _ = self.renovate("1", "Merge", outcome="Refused: its checks haven't all passed.")
+        reply, _, _ = self.renovate("1", "merge", outcome="Refused: its checks haven't all passed.")
         self.assertEqual(reply, "⚠️ #1: Refused: its checks haven't all passed.")
         self.assertEqual(list(cards.pending()), ["1", "2"])
-        _, merge, _ = self.renovate("1", "Skip")
+        _, merge, _ = self.renovate("1", "skip")
         merge.assert_not_called()
         self.assertEqual(list(cards.pending()), ["2"])
 
     def test_no_answer_merges_nothing(self):
-        for answers in ((None,), ("1", None), ("1", "Cancel")):
+        for answers in ((None,), ("1", None), ("1", "cancel")):
             reply, merge, _ = self.renovate(*answers)
             self.assertEqual(reply, "Nothing merged.")
             merge.assert_not_called()

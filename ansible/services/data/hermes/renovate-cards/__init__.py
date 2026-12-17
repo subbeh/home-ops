@@ -117,16 +117,19 @@ def renovate(ctx, platform):
         return "Nothing merged."
     pr = prs[number]
     verdict = pr.get("verdict", "The verdict is in the review.")
-    action = ctx.ask_choice(f"#{number} {pr['title']}\n{pr['url']}\n\n{verdict}"[:3000], ["Merge", "Skip", "Cancel"])
-    if action == "Skip":
+    # The buttons name the PR: a repeated /renovate can offer another PR in the same place.
+    action = ctx.ask_choice(f"#{number} {pr['title']}\n{pr['url']}\n\n{verdict}"[:3000],
+                            [{"value": "merge", "label": f"Merge #{number}", "description": pr["title"][:80]},
+                             {"value": "skip", "label": f"Skip #{number}"}, {"value": "cancel", "label": "Cancel"}])
+    if action == "skip":
         save({n: p for n, p in pending().items() if n != number})
         return f"Skipped #{number} until a new version comes out."
-    if action != "Merge":
+    if action != "merge":
         return "Nothing merged."
     if number in merging:
         return f"#{number} is being merged already."
     merging.add(number)
-    ctx.post_message(f"Merging #{number}…")
+    message = ctx.post_message(f"Merging #{number}…")
     try:
         outcome = merge(number, pr["head"])
     except Exception as e:
@@ -137,8 +140,12 @@ def renovate(ctx, platform):
     # Anything but a merge keeps the PR listed, so it can be tried again.
     if outcome.startswith("Merged"):
         save({n: p for n, p in pending().items() if n != number})
-        return f"✅ #{number}: {outcome}"
-    return f"⚠️ #{number}: {outcome}"
+    reply = f"{'✅' if outcome.startswith('Merged') else '⚠️'} #{number}: {outcome}"
+    # In the chat, not only the reply: the app drops a reply that comes back after its connection did.
+    if message.ok:
+        message.edit(reply)
+        return None
+    return reply
 
 
 def register(ctx):
