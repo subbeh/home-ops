@@ -279,6 +279,18 @@
 #      Actions: write for it. The token that merges is another one, fine-grained, for this repo
 #      only, with Contents: write, and in no Key set: store it in BWS as RENOVATE_MERGE_TOKEN, then
 #      `just tf::apply tfe-admin` copies it to GitHub. Both Profiles' plugins.enabled list it.
+#  30. Hermes Mobile (docs/services/hermes/mobile.md): the official Android app, "Hermes Agent by
+#      Nous Research" (Google Play id ai.nousresearch.hermes.mobile, linked from
+#      https://hermesagent.com/mobile; look-alikes exist), reaches the gateway's Webapp, which
+#      default's webapp keys turn on at https://hermes-app.vps.sbbh.cloud, tailnet-only like every
+#      traefik route. Sign-in is the dashboard's basic auth env below, which the Webapp shares; no
+#      Nous login, as its token could spend Portal credits from any Profile's terminal.
+#      allow_lazy_installs is off, so install the push connector by hand: `hermes [-p <profile>]
+#      plugins install hermes-mobile-app-connector --yes-deps` for default, ops and health, whose
+#      plugins.enabled list it, then `docker restart hermes`. On the phone, with Tailscale
+#      connected: Connect to a Self-Hosted Server, the URL without a port, sign in as admin, pick
+#      the agents, then Settings > Notifications > Set up notifications. Pushes go through Nous's
+#      relay, encrypted end to end.
 #
 # A Deploy kills running Kanban workers; the fixed hostname below lets their cards requeue
 # (docs/services/hermes/kanban.md). Deploy from main only, after `hermes kanban list`.
@@ -307,7 +319,7 @@
 # env: they belong to the default profile only.
 # See https://hermes-agent.nousresearch.com/docs/user-guide/docker
 hermes:
-  description: Hermes Agent, a personal assistant on OpenCode Go reached over Discord
+  description: Hermes Agent, a personal assistant on OpenCode Go reached over Discord and Hermes Mobile
 
   no_log: true
 
@@ -481,7 +493,10 @@ hermes:
           delegation:
             fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
           plugins:
-            enabled: [advanced-delegation, crawl4ai, langfuse, memory-wiki, renovate-cards]
+            enabled: [advanced-delegation, crawl4ai, hermes-mobile-app-connector, langfuse, memory-wiki, renovate-cards]
+          # Step 30: the Webapp is the gateway's, so default's keys serve every Profile. 0.0.0.0, as
+          # traefik is in another container; dashboard.trusted_proxies covers it too.
+          webapp: {enabled: true, host: 0.0.0.0, port: 9120, public_url: "https://hermes-app.{{ services_domain }}"}
           # Step 12.
           cron: {mirror_delivery: true}
           # Step 19: now.md loads as context through the vault's .hermes.md.
@@ -553,7 +568,7 @@ hermes:
           fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
           # Steps 9 and 29.
           plugins:
-            enabled: [advanced-delegation, homelab, langfuse, memory-wiki, renovate-cards]
+            enabled: [advanced-delegation, hermes-mobile-app-connector, homelab, langfuse, memory-wiki, renovate-cards]
           # Step 8: no web or browser in chat or cron.
           platform_toolsets:
             discord: [clarify, code_execution, computer_use, connections, cronjob, delegation, discord, discord_admin, file, image_gen, memory, session_search, skills, terminal, todo, tts, vision, homelab]
@@ -572,7 +587,7 @@ hermes:
           delegation:
             fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
           plugins:
-            enabled: [advanced-delegation, crawl4ai, googlehealth, langfuse, memory-wiki]
+            enabled: [advanced-delegation, crawl4ai, googlehealth, hermes-mobile-app-connector, langfuse, memory-wiki]
           platform_toolsets:
             discord: [browser, clarify, computer_use, connections, cronjob, delegation, discord, discord_admin, file, googlehealth, image_gen, memory, session_search, skills, terminal, todo, tts, vision, web]
           cron: {mirror_delivery: true}
@@ -661,7 +676,7 @@ hermes:
       src: hermes/weekly-releases.py
 
   containers:
-    - image: nousresearch/hermes-agent:v1.0.2@sha256:08cb9e4a747055943ab6e7d9c3940c1a622cd032e7bf2f0c63cf9afcb080158a
+    - image: nousresearch/hermes-agent:v1.0.6@sha256:31757ca295c4f050a47c2712bf9f2dcb5bc5d0ce3478c9709aa730d81388638b
       command: [gateway, run]
       # Kanban claims carry the hostname, and the dispatcher reclaims dead workers only for its own
       # host; the default (the container ID) changes on each recreate, leaving cards to the 15m TTL.
@@ -676,7 +691,14 @@ hermes:
       etc_hosts: "{{ {'crawl4ai.' ~ ingress_domain: networks.servers.addresses.opnsense} }}"
       labels:
         traefik.enable: "true"
+        # Two services, so each router names its own; the first rule is homepage's link.
+        traefik.http.routers.hermes.rule: "Host(`hermes.{{ services_domain }}`)"
+        traefik.http.routers.hermes.service: hermes
         traefik.http.services.hermes.loadbalancer.server.port: "9119"
+        # Step 30: the Webapp, for Hermes Mobile.
+        traefik.http.routers.hermes-app.rule: "Host(`hermes-app.{{ services_domain }}`)"
+        traefik.http.routers.hermes-app.service: hermes-app
+        traefik.http.services.hermes-app.loadbalancer.server.port: "9120"
       volumes:
         - "{{ services_data_dir }}/hermes/data:/opt/data"
         - "{{ services_data_dir }}/shared:/shared"
@@ -718,3 +740,10 @@ hermes:
           - "[STATUS] == 200"
           - "[BODY].gateway_running == true"
           - "[BODY].gateway_platforms.discord.state == connected"
+      # The Webapp's sign-in gate: off would mean an open Webapp, missing means it refused to start.
+      - name: hermes-app
+        group: vps
+        url: "https://hermes-app.{{ services_domain }}/api/status"
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].auth_required == true"

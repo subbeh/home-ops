@@ -13,7 +13,7 @@ Every Hermes secret lives in Bitwarden Secrets Manager (BWS), like the rest of t
 |---|---|
 | `HERMES_DISCORD_BOT_TOKEN` | The Discord bot |
 | `HERMES_DISCORD_ALLOWED_USERS` | Who the bot answers, and who can press approval buttons |
-| `HERMES_DASHBOARD_PASSWORD` | Dashboard basic auth (user `admin`) |
+| `HERMES_DASHBOARD_PASSWORD` | Dashboard and Webapp basic auth (user `admin`), so also Hermes Mobile's sign-in ([mobile.md](mobile.md#sign-in)) |
 | `HERMES_DASHBOARD_SECRET` | Signs dashboard sessions, so logins survive a restart (`openssl rand -hex 32`) |
 
 ## Key sets, written into each Profile's `.env`

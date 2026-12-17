@@ -4,7 +4,7 @@ covers:
 ---
 # Hermes
 
-[Hermes Agent](https://hermes-agent.nousresearch.com/docs/) is a self-hosted AI assistant. Here it is the `hermes` Service on the vps: you talk to it in Discord, it runs on [OpenCode Go](https://opencode.ai/docs/go/) models, and a small team of AI workers takes on bigger goals through a Kanban board. These pages explain how it is set up and why, for someone who knows Docker but not Hermes.
+[Hermes Agent](https://hermes-agent.nousresearch.com/docs/) is a self-hosted AI assistant. Here it is the `hermes` Service on the vps: you talk to it in Discord or the Hermes Mobile app, it runs on [OpenCode Go](https://opencode.ai/docs/go/) models, and a small team of AI workers takes on bigger goals through a Kanban board. These pages explain how it is set up and why, for someone who knows Docker but not Hermes.
 
 ## The pieces
 
@@ -21,6 +21,7 @@ covers:
  │    ├─ writer       │ cards, never chat in Discord     │
  │    └─ reviewer     ┘                                  │
  │  dashboard (port 9119) ◄── traefik ◄── hermes.vps.sbbh.cloud
+ │  Webapp (port 9120) ◄── traefik ◄── hermes-app.vps.sbbh.cloud ◄── Hermes Mobile
  │  plugins: memory wiki, Langfuse traces, delegation    │
  │  /opt/data: every Profile's files, kanban.db          │
  │  /vault: the notes vault, synced with the laptop      │
@@ -33,6 +34,7 @@ covers:
 - **Gateway**: the long-running Hermes process (`gateway run`). It holds the Discord connection, runs each conversation and dispatches Kanban cards.
 - **Profile**: one persona of Hermes, with its own model, persona (`SOUL.md`), memory, skills and keys. All Profiles live in the one container and share its filesystem and its Discord bot. See [profiles.md](profiles.md).
 - **Dashboard**: Hermes's web UI for sessions, config and logs, at <https://hermes.vps.sbbh.cloud> behind basic auth.
+- **Hermes Mobile**: the official phone app, which reaches every Profile through the gateway's Webapp at <https://hermes-app.vps.sbbh.cloud>, signed in with the dashboard's password, and pushes replies and approval prompts. See [mobile.md](mobile.md).
 - **Plugins**: installed into the data dir, so they survive a container recreate. hermes-memory-wiki adds long-term notes, langfuse sends traces to Langfuse Cloud, and advanced-delegation picks the model for subagents ([profiles.md](profiles.md#models-and-costs)). The ops Profile also gets the homelab plugin, and the health Profile the googlehealth plugin, both in this repo ([profiles.md](profiles.md#the-homelab-plugin), [profiles.md](profiles.md#the-health-profile)). So is renovate-cards, in ops and default, for the [merge cards](safety.md#the-merge-cards).
 - **Socket proxy**: the separate `docker-socket-proxy` Service lets Hermes list containers and read their logs, and nothing else. See [safety.md](safety.md).
 - **Tasks**: the default Profile reads and changes your aven tasks over MCP. See [Tasks over MCP](#tasks-over-mcp). The ops Profile only files homelab problems and its own live fixes in the `home-ops` inbox. See [Filing tasks](profiles.md#filing-tasks).
@@ -118,6 +120,7 @@ The default Profile's **moto-trip-planning** skill plans a multi-day motorcycle 
 | [keys.md](keys.md) | How keys get from Bitwarden into each Profile, and why not through the dashboard |
 | [kanban.md](kanban.md) | How a goal becomes cards, the review loop, Discord notices, quota alerts, what a Deploy does to running cards |
 | [safety.md](safety.md) | Approvals, the socket proxy, resource limits, what one Profile can see of another, how ops looks at, Deploys and fixes live Hosts |
+| [mobile.md](mobile.md) | How the phone app reaches Hermes, its sign-in, setup, and what still needs Discord |
 | [vault.md](vault.md) | Where the notes vault lives, which Profiles write it, the notes Hermes keeps there, its hourly history and how to roll a note back |
 | [running.md](running.md) | Deploying hermes, rotating a key, rolling back config, reading logs, common failures |
 
