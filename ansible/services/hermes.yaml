@@ -25,8 +25,9 @@
 #      asks in Discord and denies after 5 minutes.
 #   5. Kanban team (docs/services/hermes/kanban.md): Profiles with no own bots;
 #      goals start with `/kanban create --triage "<goal>"` in a new Hermes Mobile chat with default,
-#      whose subscription wakes default there on each card event. default has the kanban toolset
-#      (`toolsets` below), and its SOUL.md (user-approved) makes a wake a short status report, and
+#      whose subscription wakes default there on each card event. default's app chats have the
+#      kanban toolset (Hermes's own platform_toolsets.cli in its config.yaml; Discord's lacks it),
+#      and its SOUL.md (user-approved) makes a wake a short status report, and
 #      the goal's own completion a post of its deliverable; it never acts on the board unasked. Models: orchestrator
 #      deepseek-v4.1-flash, researcher glm-5.3-flash, writer deepseek-v4-pro, reviewer
 #      mimo-v2.6-pro (docs/services/hermes/profiles.md says why), and reviewer's agent.max_turns 40.
@@ -483,8 +484,6 @@ hermes:
         key_sets: [model, web, aven, opengym, vault, github]
         config:
           model: {default: deepseek-v4.1-flash}
-          # Step 5: Hermes's default plus kanban, for every platform without its own toolset list.
-          toolsets: [hermes-cli, kanban]
           # Step 7.
           fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
           delegation:

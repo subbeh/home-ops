@@ -69,6 +69,8 @@ All Profiles share one container and its filesystem. Any Profile with a terminal
 
 What that exposes most is ops' Semaphore token. With it, any Profile can run any command as root on every Debian Host and make any OPNsense API call, with no approval: the approval is asked inside this container, by the plugin, and Semaphore runs whatever the token starts. default, health and the Kanban Profiles read web pages, so a page that takes one over could get that far. The user accepted this when ops got [live fixes](#the-fix-tool). The alternative was to have the Semaphore run itself ask in Discord, through a webhook Hermes doesn't hold; switch to it if this risk stops being acceptable.
 
+In its app chats, default holds the kanban tools beside web and browser, so a page that takes it over could create or edit cards that spend the model allowance. The user accepted this for [goals in the app](kanban.md#following-a-goal-in-the-app). What bounds it today: `kanban.max_in_progress: 1` runs one card at a time ([Resource limits](#resource-limits)), and quota-alerts pushes a [spend spike](kanban.md#quota-alerts).
+
 Langfuse traces carry metadata only, so chat content stays off Langfuse Cloud ([profiles.md](profiles.md)).
 
 ## The Deploy tool
