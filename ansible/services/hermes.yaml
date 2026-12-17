@@ -295,7 +295,8 @@
 #      phone through default's chat (step 5). On the phone, with Tailscale
 #      connected: Connect to a Self-Hosted Server, the URL without a port, sign in as admin, pick
 #      the agents, then Settings > Notifications > Set up notifications. Pushes go through Nous's
-#      relay, encrypted end to end.
+#      relay, encrypted end to end. HERMES_DASHBOARD_FILES_ROOT below moves the files the app and
+#      dashboard may open from /opt/data to /vault.
 #
 # A Deploy kills running Kanban workers; the fixed hostname below lets their cards requeue
 # (docs/services/hermes/kanban.md). Deploy from main only, after `hermes kanban list`.
@@ -713,6 +714,9 @@ hermes:
         HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: "{{ bws_secrets.HERMES_DASHBOARD_PASSWORD }}"
         # openssl rand -hex 32; signs the dashboard sessions, so logins survive restarts.
         HERMES_DASHBOARD_BASIC_AUTH_SECRET: "{{ bws_secrets.HERMES_DASHBOARD_SECRET }}"
+        # Step 30: the one folder the app and dashboard open files from (default /opt/data), so the
+        # vault notes Steward names in a Kanban goal's chat open from their links.
+        HERMES_DASHBOARD_FILES_ROOT: /vault
         DISCORD_BOT_TOKEN: "{{ bws_secrets.HERMES_DISCORD_BOT_TOKEN }}"
         DISCORD_ALLOWED_USERS: "{{ bws_secrets.HERMES_DISCORD_ALLOWED_USERS }}"
         DISCORD_HOME_CHANNEL: "1566222287483576340"

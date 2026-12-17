@@ -29,6 +29,7 @@ covers:
 - **Why not Nous Portal**: upstream recommends Nous Portal OAuth, but its login stores a token in default's `auth.json` that can spend the Nous account's Portal credits, and every Profile's terminal can read that file ([safety.md](safety.md#what-one-profile-can-see-of-another)). Upstream calls a password fine only where the Webapp isn't public; this one is reachable from the tailnet alone, which is the other lock.
 - **What a sign-in gets**: everything. Whoever signs in acts as you, in every Profile, ops included, with the same tools, terminal and memory. That was accepted when the task was triaged.
 - **Rate limit**: password logins are limited to 10 a minute per client. Traefik is a trusted proxy, so each client counts on its own.
+- **Files**: the app opens a file only under one root, `HERMES_DASHBOARD_FILES_ROOT` in [`hermes.yaml`](../../../ansible/services/hermes.yaml). It's `/vault`, so the notes and deliverables a Kanban goal's chat names open from their links ([kanban.md](kanban.md#following-a-goal-in-the-app)), and the health records are browsable too. Files under `/opt/data`, Hermes's own data and the cards' attachments, don't open in the app. The dashboard's Files page shares the root.
 - **No extra wall**: don't put Traefik basic auth or another login in front of the route. The app has to reach the Webapp's own gate directly, and an extra layer breaks its probes and WebSocket connections.
 
 ## Setup
