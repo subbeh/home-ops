@@ -23,4 +23,4 @@ booter:
       network_mode: host
       command:
         # renovate: datasource=github-releases depName=siderolabs/talos
-        - --talos-version=v1.14.7
+        - --talos-version=v1.14.8
