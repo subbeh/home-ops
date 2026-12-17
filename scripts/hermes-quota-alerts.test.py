@@ -6,6 +6,7 @@ import sqlite3
 import sys
 import unittest
 from collections import Counter
+from unittest import mock
 
 # The script's dir is copied to the vps as-is, so keep __pycache__ out of it.
 sys.dont_write_bytecode = True
@@ -45,11 +46,19 @@ class Base(unittest.TestCase):
         self.posts = []
         self.seen = {"cards": [], "rounds": {}, "spend": False}
         orig_post = qa.post
-        qa.post = lambda target, text: self.posts.append((target, text))
+        qa.post = self.posts.append
         self.addCleanup(setattr, qa, "post", orig_post)
 
 
 RL = "rate_limited"
+
+
+class Post(unittest.TestCase):
+    def test_sends_to_the_push_target(self):
+        with mock.patch.object(qa.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            qa.post("hi")
+        self.assertEqual(run.call_args.args[0], ["hermes", "send", "-t", "push", "hi"])
 
 
 class Stuck(Base):
@@ -59,8 +68,7 @@ class Stuck(Base):
         qa.check_stuck(db, self.seen)
         qa.check_stuck(db, self.seen)
         self.assertEqual(len(self.posts), 1)
-        self.assertEqual(self.posts[0][0], f"discord:{THREAD}")
-        self.assertIn("some-model", self.posts[0][1])
+        self.assertIn("some-model", self.posts[0])
 
     def test_two_limited_runs_stay_quiet(self):
         db = board()
@@ -93,27 +101,14 @@ class Stuck(Base):
         qa.check_stuck(db, self.seen)
         self.assertEqual(self.posts, [])
 
-    def test_no_thread_goes_to_the_home_channel(self):
-        db = board()
-        card(db, "a", thread=None, runs=[RL, RL, RL])
-        qa.check_stuck(db, self.seen)
-        self.assertEqual(self.posts[0][0], qa.HOME_CHANNEL)
-
-    def test_title_cannot_ping_everyone(self):
-        db = board()
-        card(db, "a", runs=[RL, RL, RL])
-        db.execute("UPDATE tasks SET title = 'hi @everyone'")
-        qa.check_stuck(db, self.seen)
-        self.assertNotIn("@everyone", self.posts[0][1])
-
     def test_failed_post_is_retried_but_sent_ones_are_not(self):
         db = board()
         card(db, "a", runs=[RL, RL, RL])
         card(db, "b", runs=[RL, RL, RL])
-        def fail_on_b(target, text):
+        def fail_on_b(text):
             if "Card b" in text:
                 raise SystemExit("send failed")
-            self.posts.append((target, text))
+            self.posts.append(text)
         qa.post = fail_on_b
         with self.assertRaises(SystemExit):
             qa.check_stuck(db, self.seen)
@@ -131,11 +126,11 @@ class Rounds(Base):
         qa.check_rounds(db, self.seen)
         qa.check_rounds(db, self.seen)
         self.assertEqual(len(self.posts), 1)
-        self.assertIn("round 3", self.posts[0][1])
+        self.assertIn("round 3", self.posts[0])
+        self.assertIn("Title r1", self.posts[0])
         card(db, "r4")
         qa.check_rounds(db, self.seen)
-        self.assertIn("round 4", self.posts[1][1])
-        self.assertEqual(self.posts[1][0], f"discord:{THREAD}")
+        self.assertIn("round 4", self.posts[1])
 
     def test_closed_goal_stays_quiet(self):
         db = board()
@@ -163,8 +158,7 @@ class Spend(Base):
         qa.check_spend(self.seen)
         qa.check_spend(self.seen)
         self.assertEqual(len(self.posts), 1)
-        self.assertEqual(self.posts[0][0], qa.HOME_CHANNEL)
-        self.assertIn("kimi $7.00", self.posts[0][1])
+        self.assertIn("kimi $7.00", self.posts[0])
         qa.hourly_spend = lambda: Counter({"kimi": 1.0})
         qa.check_spend(self.seen)
         qa.hourly_spend = lambda: Counter({"kimi": 7.0})
