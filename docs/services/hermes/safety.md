@@ -49,7 +49,7 @@ Hermes may list containers and read their logs, so it can tell what's wrong with
 
 The vps has 3.8 GB of memory, so a runaway agent could get other Services killed for memory. The container has its own memory and CPU caps in `hermes.yaml`: 2 GiB and 1.5 CPUs.
 
-- **At rest**: less than the 0.8 GB after a restart, growing to about 1.05 GB over a day, measured while the old dashboard still ran beside the gateway.
+- **At rest**: about 0.55 GB a minute after a restart, nearly all of it the gateway, which also serves the Webapp. It grows over a day: by about 0.25 GB when last measured, while the old dashboard still ran beside it.
 - **Kanban workers**: each running card is a worker process (`agent.managed_worker`, a child of the gateway) of about 290 MB. `kanban.max_in_progress: 1`, pinned in `hermes_config`, lets one run at a time; the rest wait as `ready`. Two at once froze the gateway, which dropped Discord and killed both workers ([Gateway stalls](#gateway-stalls)).
 - **Swap**: the vps has a 2 GB swapfile, with `vm.swappiness = 100` ([rebuild-vps.md](../../runbooks/rebuild-vps.md)). Docker lets a capped container swap as much again as its cap, so hermes can reach 2 GiB of RAM plus 2 GiB of swap.
 
