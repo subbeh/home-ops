@@ -1,6 +1,6 @@
 ---
 # Hermes Agent: a personal assistant on OpenCode Go models, chatted with over Discord, with its
-# dashboard at https://hermes.vps.sbbh.cloud. The dashboard refuses a non-loopback bind
+# Webapp at https://hermes.vps.sbbh.cloud. The Webapp refuses a non-loopback bind
 # without an auth provider, so it uses the bundled basic auth. How it all fits together:
 # docs/services/hermes/README.md.
 #
@@ -11,8 +11,9 @@
 #      the hermes-profile-config post-task merges into its config.yaml at every Deploy. It also
 #      creates a listed Profile that's missing. Keys Hermes writes itself (/sethome, "Always Allow"
 #      answers, version stamps) stay Hermes's.
-#   2. Dashboard: dashboard.public_url in hermes_config, and the post-task pins trusted_proxies to
-#      the services network's subnet, so traefik's X-Forwarded-Proto counts.
+#   2. Webapp: the post-task pins dashboard.trusted_proxies, which the Webapp reads too, to the
+#      services network's subnet, so traefik's X-Forwarded-Proto counts. Upstream deprecates the old
+#      dashboard (port 9119), so HERMES_DASHBOARD stays unset, which keeps it off.
 #   3. Plugins live in the data dir, Python deps included, so they survive recreation:
 #      `hermes [-p <profile>] plugins install <name> --yes-deps` for hermes-memory-wiki, langfuse and
 #      advanced-delegation, in every Profile; plugins.enabled in hermes_profiles enables them. advanced-delegation's
@@ -285,8 +286,8 @@
 #  30. Hermes Mobile (docs/services/hermes/mobile.md): the official Android app, "Hermes Agent by
 #      Nous Research" (Google Play id ai.nousresearch.hermes.mobile, linked from
 #      https://hermesagent.com/mobile; look-alikes exist), reaches the gateway's Webapp, which
-#      default's webapp keys turn on at https://hermes-app.vps.sbbh.cloud, tailnet-only like every
-#      traefik route. Sign-in is the dashboard's basic auth env below, which the Webapp shares; no
+#      default's webapp keys turn on at https://hermes.vps.sbbh.cloud, tailnet-only like every
+#      traefik route. Sign-in is the HERMES_DASHBOARD_BASIC_AUTH_* env below, which the Webapp reads; no
 #      Nous login, as its token could spend Portal credits from any Profile's terminal.
 #      The push connector ships installed, and default, ops and health list it in plugins.enabled;
 #      allow_lazy_installs is off, so where `hermes [-p <profile>] plugins list` lacks it, `hermes
@@ -296,7 +297,7 @@
 #      connected: Connect to a Self-Hosted Server, the URL without a port, sign in as admin, pick
 #      the agents, then Settings > Notifications > Set up notifications. Pushes go through Nous's
 #      relay, encrypted end to end. HERMES_DASHBOARD_FILES_ROOT below moves the files the app and
-#      dashboard may open from /opt/data to /vault.
+#      Webapp may open from /opt/data to /vault.
 #
 # A Deploy kills running Kanban workers; the fixed hostname below lets their cards requeue
 # (docs/services/hermes/kanban.md). Deploy from main only, after `hermes kanban list`.
@@ -316,7 +317,7 @@
 # hermes-vault-history post-task commits it hourly to the vault's own .git, which syncs too; that
 # cron is its only committer, so never commit from the laptop.
 #
-# Provider and tool keys go into each profile's own .env, never into env below or the dashboard:
+# Provider and tool keys go into each profile's own .env, never into env below or the Webapp:
 # the hermes-profile-keys post-task writes each hermes_profiles entry's key sets from BWS
 # (docs/services/hermes/keys.md, https://github.com/NousResearch/hermes-agent/issues/147922).
 #
@@ -393,8 +394,6 @@ hermes:
         provider: opencode-go
         base_url: https://opencode.ai/zen/go/v1
         api_mode: chat_completions
-      dashboard:
-        public_url: "https://hermes.{{ services_domain }}"
       # Step 4, and step 17's deny globs (docs/services/hermes/safety.md#hard-deny-rules).
       approvals:
         mode: manual
@@ -494,7 +493,7 @@ hermes:
             enabled: [advanced-delegation, crawl4ai, hermes-mobile-app-connector, langfuse, memory-wiki]
           # Step 30: the Webapp is the gateway's, so default's keys serve every Profile. 0.0.0.0, as
           # traefik is in another container; dashboard.trusted_proxies covers it too.
-          webapp: {enabled: true, host: 0.0.0.0, port: 9120, public_url: "https://hermes-app.{{ services_domain }}"}
+          webapp: {enabled: true, host: 0.0.0.0, port: 9120, public_url: "https://hermes.{{ services_domain }}"}
           # Step 12.
           cron: {mirror_delivery: true}
           # Step 19: now.md loads as context through the vault's .hermes.md.
@@ -678,7 +677,8 @@ hermes:
       # host; the default (the container ID) changes on each recreate, leaving cards to the 15m TTL.
       hostname: hermes
       # The vps has 3.8 GB, so a runaway agent would OOM other Services; this keeps it in its own
-      # cgroup. About 0.8-1.05 GB at rest, plus about 290 MB per Kanban worker, capped at 1 by
+      # cgroup. At rest less than the 0.8-1.05 GB measured with the old dashboard on, plus about 290 MB
+      # per Kanban worker, capped at 1 by
       # kanban.max_in_progress (docs/services/hermes/safety.md#resource-limits).
       memory: 2g
       cpus: 1.5
@@ -687,14 +687,8 @@ hermes:
       etc_hosts: "{{ {'crawl4ai.' ~ ingress_domain: networks.servers.addresses.opnsense} }}"
       labels:
         traefik.enable: "true"
-        # Two services, so each router names its own; the first rule is homepage's link.
-        traefik.http.routers.hermes.rule: "Host(`hermes.{{ services_domain }}`)"
-        traefik.http.routers.hermes.service: hermes
-        traefik.http.services.hermes.loadbalancer.server.port: "9119"
-        # Step 30: the Webapp, for Hermes Mobile.
-        traefik.http.routers.hermes-app.rule: "Host(`hermes-app.{{ services_domain }}`)"
-        traefik.http.routers.hermes-app.service: hermes-app
-        traefik.http.services.hermes-app.loadbalancer.server.port: "9120"
+        # Step 30: the Webapp.
+        traefik.http.services.hermes.loadbalancer.server.port: "9120"
       volumes:
         - "{{ services_data_dir }}/hermes/data:/opt/data"
         - "{{ services_data_dir }}/shared:/shared"
@@ -707,14 +701,13 @@ hermes:
         # s6-overlay remaps its hermes user to these instead of PUID/PGID.
         HERMES_UID: "{{ services_uid | string }}"
         HERMES_GID: "{{ services_gid | string }}"
-        HERMES_DASHBOARD: "1"
         # In place of the image's /etc/hermes, which holds its own files.
         HERMES_MANAGED_DIR: /opt/managed
         HERMES_DASHBOARD_BASIC_AUTH_USERNAME: admin
         HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: "{{ bws_secrets.HERMES_DASHBOARD_PASSWORD }}"
-        # openssl rand -hex 32; signs the dashboard sessions, so logins survive restarts.
+        # openssl rand -hex 32; signs the Webapp sessions, so logins survive restarts.
         HERMES_DASHBOARD_BASIC_AUTH_SECRET: "{{ bws_secrets.HERMES_DASHBOARD_SECRET }}"
-        # Step 30: the one folder the app and dashboard open files from (default /opt/data), so the
+        # Step 30: the one folder the app and Webapp open files from (default /opt/data), so the
         # vault notes Steward names in a Kanban goal's chat open from their links.
         HERMES_DASHBOARD_FILES_ROOT: /vault
         DISCORD_BOT_TOKEN: "{{ bws_secrets.HERMES_DISCORD_BOT_TOKEN }}"
@@ -725,24 +718,13 @@ hermes:
 
   gatus:
     endpoints:
-      # Every other path redirects to the login page.
+      # The Webapp is the gateway's, so no answer means either is down. auth_required false would mean
+      # an open Webapp; platforms covers Discord and push, which its public status doesn't name.
       - name: hermes
-        group: vps
-        url: "https://hermes.{{ services_domain }}/login"
-        conditions:
-          - "[STATUS] == 200"
-      # The gateway's own port (8642) listens on loopback only; the dashboard reports its state.
-      - name: hermes-gateway
         group: vps
         url: "https://hermes.{{ services_domain }}/api/status"
         conditions:
           - "[STATUS] == 200"
           - "[BODY].gateway_running == true"
-          - "[BODY].gateway_platforms.discord.state == connected"
-      # The Webapp's sign-in gate: off would mean an open Webapp, missing means it refused to start.
-      - name: hermes-app
-        group: vps
-        url: "https://hermes-app.{{ services_domain }}/api/status"
-        conditions:
-          - "[STATUS] == 200"
+          - "[BODY].components.platforms.status == ok"
           - "[BODY].auth_required == true"

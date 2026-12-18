@@ -28,7 +28,7 @@ To undo, restore from the backup or the config history ([Rolling back config](..
 Follow [Adding a Profile](../../../docs/services/hermes/profiles.md#adding-a-profile). Besides the steps listed there:
 
 - The Deploy creates it without `--clone`, so it starts with no SOUL.md, skills or extra keys. Give it a fallback from another model family than its own ([Models and costs](../../../docs/services/hermes/profiles.md#models-and-costs)). The upstream plugins in its `plugins.enabled` must be installed in its home (`hermes -p <name> plugins install <name> --yes-deps`).
-- Keys come from BWS through `hermes_key_sets` and `hermes_profiles` in `hermes.yaml`, never from the dashboard ([keys.md](../../../docs/services/hermes/keys.md#why-not-the-dashboard)).
+- Keys come from BWS through `hermes_key_sets` and `hermes_profiles` in `hermes.yaml`, never from the Webapp ([keys.md](../../../docs/services/hermes/keys.md#why-not-the-webapp)).
 - Its `gateway.profile_routes` entry can land in the same commit: the Deploy creates the Profile before the restart that loads the route. A route to a missing Profile makes the gateway reject the message.
 
 ## Cron jobs
@@ -61,7 +61,7 @@ A Deploy is needed only when the repo side changed (`hermes.yaml`, key sets, shi
 
 ## Gotchas
 
-- **Keys in the dashboard**: Providers > API keys writes outside the managed block and goes stale. Delete such lines from the `.env`.
+- **Keys in the Webapp**: a key saved in its settings lands outside the managed block and goes stale. Delete such lines from the `.env`.
 - **Approvals**: never set `approvals.mode: off` or use `/yolo`. It also skips the gates on ops' Deploy and fix tools ([safety.md](../../../docs/services/hermes/safety.md)).
 - **One container**: a new bot or team member is a new Profile, never a new container.
 - **Write roots**: `write_file` and `patch` refuse paths outside `HERMES_WRITE_SAFE_ROOT` (the image's `/opt/data`). A Profile that writes elsewhere gets the path added through a Key set, as `vault` adds `/vault`. The terminal isn't bound by it.

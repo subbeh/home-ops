@@ -13,8 +13,8 @@ Every Hermes secret lives in Bitwarden Secrets Manager (BWS), like the rest of t
 |---|---|
 | `HERMES_DISCORD_BOT_TOKEN` | The Discord bot |
 | `HERMES_DISCORD_ALLOWED_USERS` | Who the bot answers, and who can press approval buttons |
-| `HERMES_DASHBOARD_PASSWORD` | Dashboard and Webapp basic auth (user `admin`), so also Hermes Mobile's sign-in ([mobile.md](mobile.md#sign-in)) |
-| `HERMES_DASHBOARD_SECRET` | Signs dashboard sessions, so logins survive a restart (`openssl rand -hex 32`) |
+| `HERMES_DASHBOARD_PASSWORD` | Webapp basic auth (user `admin`), so also Hermes Mobile's sign-in ([mobile.md](mobile.md#sign-in)) |
+| `HERMES_DASHBOARD_SECRET` | Signs Webapp sessions, so logins survive a restart (`openssl rand -hex 32`) |
 
 ## Key sets, written into each Profile's `.env`
 
@@ -49,14 +49,14 @@ Under the multiplexed gateway, a non-default Profile reads secrets only from its
 
 A managed `.env` that Hermes merges into every Profile (`HERMES_MANAGED_DIR`) was also considered. It would give every Profile every key, and the image's own boot hook says that merge may have been reverted upstream.
 
-## Why not the dashboard
+## Why not the Webapp
 
-The dashboard's Providers > API keys page saves a key into the active Profile's `.env`, outside the managed block. Such a key:
+A key saved in the Webapp's settings goes into the active Profile's `.env`, outside the managed block. Such a key:
 
 - isn't in BWS, so a rotation never reaches it;
 - loses to the managed block anyway, because the block comes last in the file and the last value wins.
 
-So never save keys in the dashboard. If one is there, delete its line from the `.env`.
+So never save keys in the Webapp. If one is there, delete its line from the `.env`.
 
 ## Rotating a key
 
