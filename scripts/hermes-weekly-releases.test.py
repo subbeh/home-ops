@@ -44,7 +44,7 @@ class Main(unittest.TestCase):
 
     def test_empty_week_posts_one_line_and_skips_the_model(self):
         out, post = self.run_main("2000-01-01T00:00:00Z")
-        post.assert_called_once_with("discord", "New releases of your Services in the past week: none.")
+        post.assert_called_once_with("New releases of your Services in the past week: none.")
         self.assertEqual(out, '{"wakeAgent": false}\n')
 
 

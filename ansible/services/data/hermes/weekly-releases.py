@@ -35,7 +35,7 @@ def main():
     since = week_start(datetime.now()).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     out = releases.report(services, data, since, "in the past week", NOTES_MAX)
     if out[0].endswith("none."):
-        alerts.post(alerts.HOME_CHANNEL, out[0])
+        alerts.post(out[0])
         print(json.dumps({"wakeAgent": False}))
         return
     print("\n".join(out))
