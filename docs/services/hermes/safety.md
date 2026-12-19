@@ -11,9 +11,9 @@ Hermes reads the web and runs commands, so a web page can try to steer it (promp
 
 ## Manual approvals
 
-`approvals.mode` is `manual`. Before a dangerous command, Hermes posts an approval card in Discord (Allow Once, Allow Session, Always Allow, Deny) and waits. No answer within 5 minutes counts as Deny.
+`approvals.mode` is `manual`. Before a dangerous command, Hermes shows an approval card in the app (Allow Once, Allow Session, Always Allow, Deny) and waits. No answer within 5 minutes counts as Deny.
 
-- Only users in `DISCORD_ALLOWED_USERS` can press the buttons; text a plugin injects can't approve.
+- Only a signed-in app session can press the buttons; text a plugin injects can't approve.
 - Hermes's default mode, `smart`, lets a model approve dangerous commands itself. That's why `hermes_config` pins it to `manual`, read-only for every Profile (setup step 4 in [`hermes.yaml`](../../../ansible/services/hermes.yaml)'s header).
 - Runs with nobody to ask, such as cron jobs, get Deny.
 - "Allow Session" and "Always Allow" skip the question for that kind of command from then on. Review `command_allowlist` in `config.yaml` now and then.
@@ -50,7 +50,7 @@ Hermes may list containers and read their logs, so it can tell what's wrong with
 The vps has 3.8 GB of memory, so a runaway agent could get other Services killed for memory. The container has its own memory and CPU caps in `hermes.yaml`: 2 GiB and 1.5 CPUs.
 
 - **At rest**: about 0.55 GB a minute after a restart, nearly all of it the gateway, which also serves the Webapp. It grows over a day: by about 0.25 GB when last measured, while the old dashboard still ran beside it.
-- **Kanban workers**: each running card is a worker process (`agent.managed_worker`, a child of the gateway) of about 290 MB. `kanban.max_in_progress: 1`, pinned in `hermes_config`, lets one run at a time; the rest wait as `ready`. Two at once froze the gateway, which dropped Discord and killed both workers ([Gateway stalls](#gateway-stalls)).
+- **Kanban workers**: each running card is a worker process (`agent.managed_worker`, a child of the gateway) of about 290 MB. `kanban.max_in_progress: 1`, pinned in `hermes_config`, lets one run at a time; the rest wait as `ready`. Two at once froze the gateway, which killed both workers ([Gateway stalls](#gateway-stalls)).
 - **Swap**: the vps has a 2 GB swapfile, with `vm.swappiness = 100` ([rebuild-vps.md](../../runbooks/rebuild-vps.md)). Docker lets a capped container swap as much again as its cap, so hermes can reach 2 GiB of RAM plus 2 GiB of swap.
 
 ### Gateway stalls
@@ -67,7 +67,7 @@ Symptom: `heartbeat blocked for more than 10 seconds` in `docker logs hermes`, t
 
 All Profiles share one container and its filesystem. Any Profile with a terminal can read every other Profile's files, `.env` keys and memory. This was a deliberate choice for the vps's memory ([README.md](README.md)): the guards above stop mistakes and casual prompt injection, not a determined attacker who has taken over a Profile.
 
-What that exposes most is ops' Semaphore token. With it, any Profile can run any command as root on every Debian Host and make any OPNsense API call, with no approval: the approval is asked inside this container, by the plugin, and Semaphore runs whatever the token starts. default, health and the Kanban Profiles read web pages, so a page that takes one over could get that far. The user accepted this when ops got [live fixes](#the-fix-tool). The alternative was to have the Semaphore run itself ask in Discord, through a webhook Hermes doesn't hold; switch to it if this risk stops being acceptable.
+What that exposes most is ops' Semaphore token. With it, any Profile can run any command as root on every Debian Host and make any OPNsense API call, with no approval: the approval is asked inside this container, by the plugin, and Semaphore runs whatever the token starts. default, health and the Kanban Profiles read web pages, so a page that takes one over could get that far. The user accepted this when ops got [live fixes](#the-fix-tool). The alternative was to have the Semaphore run itself ask through an approval channel outside Hermes, with a webhook Hermes doesn't hold; switch to it if this risk stops being acceptable.
 
 Hermes's `plugins.isolation: host` would run a Profile's plugins in a process of their own, away from other Profiles' plugin code. It stays off for ops: the app connector is a platform adapter, which that mode refuses to load, so ops would lose its app pushes, and `/renovate` would fail because it posts its own message. The terminals could still read the token from disk. Look again if upstream lets platform plugins load in that mode.
 
@@ -95,7 +95,7 @@ The `ops` Profile's `homelab_look` runs one command on a Debian Host over SSH, s
 
 What it doesn't stop, which the user accepted over a login limited to the sudo list:
 
-- **Plain user**: the login reads every file any user can read, and some Hosts have readable files that hold secrets. What ops reads goes to its model provider and can end up in Discord; ops is told never to print secrets, and the tool [masks](profiles.md#the-homelab-plugin) only what looks like one.
+- **Plain user**: the login reads every file any user can read, and some Hosts have readable files that hold secrets. What ops reads goes to its model provider and can end up in the app; ops is told never to print secrets, and the tool [masks](profiles.md#the-homelab-plugin) only what looks like one.
 - **Other Profiles**: any Profile's terminal can read it, as with the Semaphore token above, and use the login outside the tool.
 
 ## The fix tool
@@ -103,9 +103,9 @@ What it doesn't stop, which the user accepted over a login limited to the sudo l
 The `ops` Profile's `homelab_fix` runs one command on one live Host: as root over SSH on a Debian Host (the Proxmox Hosts included), or one API call on OPNsense. It starts Semaphore's `host-fix` template, which runs [`host-fix.yaml`](../../../ansible/playbooks/host-fix.yaml), so no SSH or API key enters the hermes container and Semaphore logs every run.
 
 - **Targets**: only a Host in `inventory.yml`. Each hermes Deploy writes the list to `hosts.json` in the plugin dir, with each Host's Services, and the playbook checks again. Anything else is refused before any prompt, and a missing file refuses everything.
-- **Which Services run where**: the plugin puts that list in the tool's description when it loads, so ops knows a home Service is managed, and in which file, without a tool call. That needs `tools.tool_search.enabled: off` in ops' config (step 24 of the `hermes.yaml` header): by default Hermes shows a plugin tool's description only after a lookup. It costs about 1,400 tokens per call. Private Services (`services_private`) are left out because ops posts to Discord, so ops calls a container that isn't listed "not in my list", never unmanaged. It can't read the Service files, so it calls a restart policy or port unchecked unless it read it live.
+- **Which Services run where**: the plugin puts that list in the tool's description when it loads, so ops knows a home Service is managed, and in which file, without a tool call. That needs `tools.tool_search.enabled: off` in ops' config (step 24 of the `hermes.yaml` header): by default Hermes shows a plugin tool's description only after a lookup. It costs about 1,400 tokens per call. Private Services (`services_private`) are left out because ops answers in the app, so ops calls a container that isn't listed "not in my list", never unmanaged. It can't read the Service files, so it calls a restart policy or port unchecked unless it read it live.
 - **Approval**: the same gate as the Deploy tool, so a Deny, a timeout, an error or a cron run changes nothing, and each call has its own `rule_key`. Cron runs are refused by Hermes's default `approvals.cron_mode: deny`; leave it.
-- **The card shows the exact command**: Discord's card cuts a plugin's text at 300 characters without saying so and still offers Approve, and Hermes masks what looks like a secret while the original runs. So the tool refuses a command that doesn't fit (about 230 characters), that Hermes would mask or rewrite, or that isn't plain ASCII. After a Hermes bump, check that a long command's card still ends with its last line, such as "Files a high-priority task.".
+- **The card shows the exact command**: The card may cut a plugin's text without saying so and still offer Approve (Discord's did, at 300 characters; check the app's), and Hermes masks what looks like a secret while the original runs. So the tool refuses a command that doesn't fit (about 230 characters), that Hermes would mask or rewrite, or that isn't plain ASCII. After a Hermes bump, check that a long command's card still ends with its last line, such as "Files a high-priority task.".
 - **Every change is recorded**: before the run, the tool files a high-priority task in the `home-ops` inbox with the Host, the reason, the command and the repo change that would make it permanent. When aven can't take it, the fix doesn't run. The playbook adds the outcome as a note, with a link to the output, which stays in Semaphore because it can hold secrets. Later commands of the same fix go on the same task.
 - **Look only**: a command ops marks as changing nothing needs approval too, but files no task. The card says so. Nothing checks the mark, so deny a change that carries it. On a Debian Host ops looks with [the look tool](#the-look-tool) instead, so look-only cards are for OPNsense `GET` calls and root reads its sudo list refuses.
 - **The output comes back in the same call**: the tool waits up to 2 minutes for the run, well under the 420 seconds Hermes gives a tool call; time on the approval card doesn't count. A run still going by then, for example queued behind an Auto-deploy, returns its link and says so. When Semaphore can't be read after the start, the tool calls the result unknown instead of failing, so ops doesn't run the command twice.
@@ -119,7 +119,7 @@ What a fix can break on its way:
 | Restarts Semaphore, Docker or the vps | The command runs detached from SSH, so a restart of Semaphore doesn't stop it. The run ends without a result: ops calls it unknown, and the task says to look in Semaphore's history |
 | Breaks aven | The result is retried for a minute, then the run ends red. Until aven is back, ops can't fix anything: Deploy aven or fix it by hand |
 | Cuts off a Host | The run ends red, and the result says the command may still be running |
-| Cuts off OPNsense | Discord and ops stay up, but every home Host is out of their reach. [Getting back in](../../runbooks/opnsense.md#getting-back-in) |
+| Cuts off OPNsense | Hermes and ops stay up, but every home Host is out of their reach. [Getting back in](../../runbooks/opnsense.md#getting-back-in) |
 
 A run is stopped after 30 minutes. Until then it holds Semaphore's one slot, so Auto-deploys wait.
 
@@ -128,7 +128,7 @@ A run is stopped after 30 minutes. Until then it holds Semaphore's one slot, so 
 The daily `renovate-reviews` job ([profiles.md](profiles.md#cron-jobs)) files its review in ops' Inbox in [Hermes Mobile](mobile.md), with a push. To merge, type `/renovate` in an ops chat in the app: it offers each reviewed PR, marked ✅ or ⚠️, then shows the one you pick with ops' verdict and asks **Merge #n**, **Skip #n** or **Cancel**. The buttons name the PR, because running `/renovate` again can offer a different PR in the same place. Merge starts the [`merge-renovate.yaml`](../../../.github/workflows/merge-renovate.yaml) workflow, which checks the PR itself, merges it and so starts its Auto-deploy ([automation.md](../../automation.md#merge-from-the-app-githubworkflowsmerge-renovateyaml)). The [renovate-cards plugin](../../../ansible/services/data/hermes/renovate-cards/), in ops only, does both halves: it keeps each PR's verdict from the job's answer, and it runs `/renovate`.
 
 - **No model between pick and merge**: the release notes a verdict is based on are other people's text, so they could talk ops into a wrong ✅, but not into a merge. `/renovate` is a plugin command, so no model runs it, and the PR number and reviewed commit it merges come from the job's pre-check script, never from the answer.
-- **Who can merge**: a session in the app, or another Webapp client, which signs in with the Webapp's password ([mobile.md](mobile.md#sign-in)). The command refuses in a messaging chat such as Discord, whoever types it. Only a picked **Merge** merges: no answer, a timeout, Cancel or anything typed merges nothing.
+- **Who can merge**: a session in the app, or another Webapp client, which signs in with the Webapp's password ([mobile.md](mobile.md#sign-in)). The command refuses in a messaging chat, whoever types it. Only a picked **Merge** merges: no answer, a timeout, Cancel or anything typed merges nothing.
 - **A PR stays offered** until it's merged or skipped, or closes. Skip drops it until a new version gets a new review. A refused or failed merge keeps it, so you can try again, for example once the checks are green. The outcome, merged or why the workflow refused, replaces the command's "Merging #n…" message in the chat, so it stays there even when the app's connection drops while the merge runs.
 - **Not offered**: a PR the workflow would refuse anyway, such as semaphore, hermes or a collection. Its verdict is only in the review, and you merge it by hand.
 

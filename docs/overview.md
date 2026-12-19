@@ -15,7 +15,7 @@ The moving parts, what triggers what, and which credential each part holds. The 
 | Ansible services role | laptop or Semaphore | Deploys Services as Docker containers to Hosts over SSH ([runbooks/deploy.md](runbooks/deploy.md)) |
 | Semaphore | a Service on the VPS | Runs the services playbook for Auto-deploys ([automation.md](automation.md#semaphore)) |
 | Renovate | Mend-hosted GitHub App | Opens PRs for new versions, automerges the safe ones ([automation.md](automation.md#renovate)) |
-| GitHub Actions | GitHub | `check` on every PR; `merge-renovate` from a Discord card; `deploy` after a Renovate merge ([automation.md](automation.md)) |
+| GitHub Actions | GitHub | `check` on every PR; `merge-renovate` from a Hermes Mobile card; `deploy` after a Renovate merge ([automation.md](automation.md)) |
 | Terraform Cloud | org `sbbh-cloud` | Plans every PR, applies `cloudflare` and `tailscale` from `main` ([terraform.md](terraform.md)) |
 | `tfe-admin` | laptop, state in TFC | Creates the TFC workspaces and copies secrets into them and into GitHub |
 | Tailscale | tailnet | The only network path to any Service; the policy is the `tailscale` stack |

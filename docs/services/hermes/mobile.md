@@ -4,7 +4,7 @@ covers:
 ---
 # Hermes Mobile
 
-[Hermes Mobile](https://hermesagent.com/docs/user-guide/mobile) is Nous Research's official phone app for Hermes. Here it runs on an Android phone and chats with the vps Hermes beside Discord. Discord is meant to go eventually, once each thing it carries has moved to the app ([What still needs Discord](#what-still-needs-discord)).
+[Hermes Mobile](https://hermesagent.com/docs/user-guide/mobile) is Nous Research's official phone app for Hermes. Here it runs on an Android phone and chats with the vps Hermes. It replaced Discord, which carried the same chats, approvals and deliveries.
 
 ## How the phone reaches Hermes
 
@@ -20,7 +20,7 @@ covers:
 
 - **Webapp**: the app uses the gateway's own Webapp listener on port 9120, the same one a browser opens, which default's `webapp` keys in [`hermes.yaml`](../../../ansible/services/hermes.yaml) turn on. It's part of the gateway process, so it costs no extra container or memory.
 - **Route**: Traefik serves it at <https://hermes.vps.sbbh.cloud>. Like every route on the vps, that name points at the vps's tailnet address, so the phone needs Tailscale connected, and no port is open to the internet. Hermes trusts Traefik's `X-Forwarded-Proto` through `dashboard.trusted_proxies`, which the Deploy pins to the services network's subnet.
-- **Profiles**: one Webapp serves every Profile. The app's agent switcher picks one per chat, so ops and health are reachable without the Discord routes. No Profile has a gateway of its own.
+- **Profiles**: one Webapp serves every Profile. The app's agent switcher picks one per chat, so ops and health are reachable. No Profile has a gateway of its own.
 - **Push**: the `hermes-mobile-app-connector` plugin sends notifications through Nous's push relay to Google's push service. Previews are encrypted on the vps with a key the phone holds, so neither the relay nor Google can read them. The phone needs no connection to the vps for a push. Pairing needs no Nous login on the vps: the app posts the relay's URL to the connector over its signed-in Webapp connection, and the connector mints an install key, stored per Profile in `plugin-data/hermes-mobile-push/pairing.json`, which it sends to the relay as a bearer token.
 
 ## Sign-in
@@ -48,13 +48,3 @@ Confusing part: the app's notification settings warn that orchestrator, research
 - Gatus's `hermes` endpoint reads `/api/status` and expects, among others, `auth_required: true`. False would mean an open Webapp; no answer means the gateway is down or the Webapp refused to start, for example with no sign-in provider.
 - `docker exec hermes hermes webapp --status` says why the listener is off when it is.
 - `curl -s https://hermes.vps.sbbh.cloud/api/status | jq .auth_providers` lists `basic`.
-
-## What still needs Discord
-
-The app takes chat in any Profile, approval prompts and notifications. These still go through Discord, and each needs its own change before Discord can go:
-
-| Carried by Discord | In the app |
-|---|---|
-| Cron deliveries (`--deliver discord[:channel]`) | `--deliver inbox` files an agent run in the Profile's Inbox; `--deliver push`, from the connector, for script-only jobs. In use |
-| Kanban goal threads and their result uploads ([kanban.md](kanban.md)) | The app chat that started the goal: default reports each card event there and posts the deliverable. In use |
-| quota-alerts' `hermes send` | `push`, in use |

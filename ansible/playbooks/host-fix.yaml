@@ -1,5 +1,5 @@
 ---
-# Runs one command on one Host, for hermes's homelab_fix tool, which asks the user in Discord first
+# Runs one command on one Host, for hermes's homelab_fix tool, which asks the user in the app first
 # (docs/services/hermes/safety.md#the-fix-tool). Only from Semaphore's "host-fix" template (setup at
 # the top of services/semaphore.yaml). Its survey sets fix_host, fix_command and fix_ref, the aven
 # task that gets the result; Semaphore marks them !unsafe, so Ansible never templates a command.

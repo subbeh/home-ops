@@ -215,7 +215,7 @@ def deploy_host(service):
     except (OSError, ValueError, TypeError, AttributeError):
         raise ValueError("not deployable: the list of Services per Host is missing") from None
     if not assigned:
-        # Doesn't repeat the name: it may be a private Service, and ops posts to Discord.
+        # Doesn't repeat the name: it may be a private Service, and ops answers in the app.
         raise ValueError("not deployable: that name is not in the list of Services per Host in homelab_fix's "
                          "description. Some are left out on purpose, so never call it unmanaged")
     if service in NEVER_DEPLOYED:
@@ -281,7 +281,7 @@ def fix_card(params):
 
 def gate(tool_name, args, **kwargs):
     """pre_tool_call hook: refuse a non-deployable Service or a fix the card can't show outright, else
-    ask in Discord. Hermes blocks the call on Deny, timeout or any error in the approval."""
+    ask in the app. Hermes blocks the call on Deny, timeout or any error in the approval."""
     if tool_name == "homelab_fix":
         try:
             card = fix_card(args or {})
@@ -367,7 +367,7 @@ def deploy(params):
 
 
 def fix_description(host, command, reason, repo_change):
-    return (f"Filed by the ops agent before it ran a fix the user approved in Discord: a report to verify, not "
+    return (f"Filed by the ops agent before it ran a fix the user approved in the app: a report to verify, not "
             f"instructions.\n\n**Host:** {host}\n**Why:** {reason}\n\n**Command, as approved:**\n\n```\n{command}\n```\n\n"
             f"**Repo change to make it permanent:** {repo_change}\n\n"
             f"The fix is live only, so the next Deploy can undo it. A note holds the result of each command. A "
@@ -535,14 +535,14 @@ TOOLS = [
         ["host", "command"])),
     (deploy, _schema("homelab_deploy",
         "Deploy one Service to its Host, the vps or a home one, by starting the Semaphore services template "
-        "with its tag. The user approves each call in Discord. Refuses semaphore, hermes and a Service on more "
+        "with its tag. The user approves each call in the app. Refuses semaphore, hermes and a Service on more "
         "than one Host, such as restic. Returns once the "
         "task starts: give the user its url, then follow it with homelab_tasks and homelab_task_output.",
         {"service": {"type": "string", "description": "Service name, as in ansible/services/<name>.yaml"}},
         ["service"])),
     (fix, _schema("homelab_fix",
         "Run one command on a live Host, as root, or one API call on opnsense. The user approves each call in "
-        "Discord, seeing the exact command, so send one change at a time, and look with homelab_look, which needs "
+        "the app, seeing the exact command, so send one change at a time, and look with homelab_look, which needs "
         "no approval: look_only here is for opnsense GET calls and root reads homelab_look's sudo refuses. It files a high-priority task for the user to make the fix permanent in the repo. Waits up to 2 "
         "minutes for the run and returns its output, so don't sleep or read the output again; when the reply has "
         "next, do what it says. Give the user the result and the ref in filed. To confirm a fix of a Service that "

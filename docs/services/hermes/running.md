@@ -63,7 +63,7 @@ A restore writes into the live data dir. Run `docker restart hermes` afterwards 
 
 ## Health and logs
 
-- **Gatus** checks one endpoint, `hermes`: the Webapp's `/api/status` reports the gateway running, every platform (Discord and push) connected, and sign-in required. The public status only counts platforms, so `docker logs hermes` says which one dropped.
+- **Gatus** checks one endpoint, `hermes`: the Webapp's `/api/status` reports the gateway running, every platform (push) connected, and sign-in required. The public status only counts platforms, so `docker logs hermes` says which one dropped.
 - **Logs**: `docker logs hermes` on the vps.
 - **Model calls**: traces in Langfuse Cloud ([profiles.md](profiles.md#models-and-costs)).
 - **Quick model check** for one Profile: `docker exec hermes hermes -p <profile> chat --oneshot -Q -q "Reply with ok."`.
@@ -77,6 +77,6 @@ A restore writes into the live data dir. Run `docker restart hermes` afterwards 
 | Cards wait about 15 minutes after a Deploy | The hostname isn't fixed. `docker inspect hermes --format '{{.Config.Hostname}}'` must print `hermes`; a Deploy from an old branch can undo it. Deploy from `main`. |
 | The default Profile replies to a card notice by reading `kanban.db` | A subscription is on `notify+wake`. Deploy hermes, which switches it back and re-adds the triggers. |
 | The Webapp acts as if served over plain http behind traefik | `webapp.public_url` in default's config is wrong, or the services network's subnet changed since the last Deploy, so traefik's `X-Forwarded-Proto` is ignored. Deploy hermes (setup step 2 in the header). |
-| `hermes` is down in Gatus | The gateway crashed, or Discord or push dropped. Check `docker logs hermes`; a restart (`docker restart hermes`) reconnects. |
+| `hermes` is down in Gatus | The gateway crashed, or push dropped. Check `docker logs hermes`; a restart (`docker restart hermes`) reconnects. |
 | `heartbeat blocked for more than 10 seconds` in the log, then a Kanban worker dies | The gateway's code is being re-read from disk because the vps is short of memory. Check `swapon --show` lists `/swapfile` ([safety.md](safety.md#gateway-stalls)). |
 | The container restarts under load | It hit its memory cap. Check `docker stats hermes`, and how many Kanban workers were running: more than one means `kanban.max_in_progress` is unset or the gateway wasn't restarted after setting it ([safety.md](safety.md#resource-limits)). |

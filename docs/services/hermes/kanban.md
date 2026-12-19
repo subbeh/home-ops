@@ -30,7 +30,7 @@ Review is the costly part of a goal: the reviewer reads everything the others wr
 `kanban_create` subscribes the chat it runs in to the goal's cards, with delivery mode `notify+wake`. Cards copy their parent's and creator's subscriptions, so cards the orchestrator adds mid-run report to the same chat. In an app chat a plain notice shows nothing, and the wake does the work. On each card event (done, blocked, gave up, sent for review), Hermes:
 
 1. adds a notice line to the chat, with the card's title and the first line of its summary, cut at 200 characters;
-2. wakes default in that chat for one turn. Its SOUL.md makes that turn a short status report, and on the goal's own completion a post of the deliverable, read from the vault. It never creates, unblocks or completes cards in reply to a notice. It can when you ask: default's app chats have the kanban tools, through the `platform_toolsets.cli` list Hermes keeps in its `config.yaml`. Its Discord chats don't;
+2. wakes default in that chat for one turn. Its SOUL.md makes that turn a short status report, and on the goal's own completion a post of the deliverable, read from the vault. It never creates, unblocks or completes cards in reply to a notice. It can when you ask: default's app chats have the kanban tools, through the `platform_toolsets.cli` list Hermes keeps in its `config.yaml`.
 3. pushes default's reply to the phone through the connector ([mobile.md](mobile.md)).
 
 So a goal costs one default turn on deepseek-v4.1-flash per card event, about 5 to 10, besides the team's own work. A card created from the CLI subscribes no chat, so nothing reports on it: start goals from the app.

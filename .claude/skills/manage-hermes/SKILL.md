@@ -17,7 +17,7 @@ Run Hermes commands as `ssh vps docker exec hermes hermes [-p <profile>] <comman
 2. **Check cards**: `hermes kanban list`. A restart or Deploy kills running workers, and their cards rerun from the start. If any are running, wait, or ask.
 3. **Back up**: `cp <file> /opt/data/backups/<file>.pre-<change>` before editing. The hourly config history only snapshots at :50, so an edit and its rollback within the hour aren't in it.
 4. **Change**: through `hermes` commands for cron jobs and plugins, or by editing the file for SOUL.md and skills. Profiles keep theirs in `/opt/data/profiles/<name>/`. A config change is a repo change instead.
-5. **Reload**: the gateway reads routes, Kanban dispatcher settings, plugins and `.env` only at startup, so run `docker restart hermes` (step 2 first). Skills need only `/reload-skills` in Discord.
+5. **Reload**: the gateway reads Kanban dispatcher settings, plugins and `.env` only at startup, so run `docker restart hermes` (step 2 first). Skills need only `/reload-skills` in an app chat.
 6. **Test**: `hermes -p <profile> chat --oneshot -Q -q "<prompt>"` for a Profile, model, tool or plugin. Done when the answer shows the change working. Then `agent-manager release-files /live/vps/hermes`.
 7. **Record**: add or edit a line in the one-time setup list in [`hermes.yaml`](../../../ansible/services/hermes.yaml)'s header, and update the docs page it touches. No hook catches a change made only on the vps. Commit on main with the hooks on.
 
@@ -29,7 +29,6 @@ Follow [Adding a Profile](../../../docs/services/hermes/profiles.md#adding-a-pro
 
 - The Deploy creates it without `--clone`, so it starts with no SOUL.md, skills or extra keys. Give it a fallback from another model family than its own ([Models and costs](../../../docs/services/hermes/profiles.md#models-and-costs)). The upstream plugins in its `plugins.enabled` must be installed in its home (`hermes -p <name> plugins install <name> --yes-deps`).
 - Keys come from BWS through `hermes_key_sets` and `hermes_profiles` in `hermes.yaml`, never from the Webapp ([keys.md](../../../docs/services/hermes/keys.md#why-not-the-webapp)).
-- Its `gateway.profile_routes` entry can land in the same commit: the Deploy creates the Profile before the restart that loads the route. A route to a missing Profile makes the gateway reject the message.
 
 ## Cron jobs
 
@@ -44,7 +43,7 @@ The `cron create` commands in the `hermes.yaml` header are working examples; the
 
 ## Hermes skills
 
-Default's skills live in `/opt/data/skills/<category>/<name>/SKILL.md` (the focus skills are in `productivity/`), a Profile's in `/opt/data/profiles/<name>/skills/`. Hermes drafts them and the user approves the wording. After an edit, run `/reload-skills` in Discord, then test with a one-shot or the slash command.
+Default's skills live in `/opt/data/skills/<category>/<name>/SKILL.md` (the focus skills are in `productivity/`), a Profile's in `/opt/data/profiles/<name>/skills/`. Hermes drafts them and the user approves the wording. After an edit, run `/reload-skills` in an app chat, then test with a one-shot or the slash command.
 
 ## Plugins
 

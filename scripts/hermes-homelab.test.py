@@ -140,7 +140,7 @@ class Deploy(unittest.TestCase):
         for service in ["semaphore", "hermes", "restic", "hidden", None, ["gatus"]]:
             self.assertEqual(homelab.gate("homelab_deploy", {"service": service})["action"], "block", service)
         self.assertIn("several Hosts (vps, nas-svc)", homelab.gate("homelab_deploy", {"service": "restic"})["message"])
-        # A private Service is missing from the file, and its name must not reach Discord.
+        # A private Service is missing from the file, and its name must not reach the app.
         self.assertNotIn("hidden", homelab.gate("homelab_deploy", {"service": "hidden"})["message"])
         self.assertEqual(homelab.gate("homelab_deploy", None)["action"], "block")
 

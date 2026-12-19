@@ -4,21 +4,21 @@ covers:
 ---
 # Hermes
 
-[Hermes Agent](https://hermes-agent.nousresearch.com/docs/) is a self-hosted AI assistant. Here it is the `hermes` Service on the vps: you talk to it in Discord or the Hermes Mobile app, it runs on [OpenCode Go](https://opencode.ai/docs/go/) models, and a small team of AI workers takes on bigger goals through a Kanban board. These pages explain how it is set up and why, for someone who knows Docker but not Hermes.
+[Hermes Agent](https://hermes-agent.nousresearch.com/docs/) is a self-hosted AI assistant. Here it is the `hermes` Service on the vps: you talk to it in the Hermes Mobile app, it runs on [OpenCode Go](https://opencode.ai/docs/go/) models, and a small team of AI workers takes on bigger goals through a Kanban board. These pages explain how it is set up and why, for someone who knows Docker but not Hermes.
 
 ## The pieces
 
 ```text
- Discord ── one bot ──┐
-                      ▼
+ Hermes Mobile app ──┐
+                     ▼
  ┌─────────────── hermes container (vps) ───────────────┐
- │  gateway ── routes each message to a Profile          │
+ │  gateway ── serves each chat's Profile               │
  │    ├─ default        the assistant you chat with      │
- │    ├─ ops            the homelab specialist, in #ops  │
- │    ├─ health         the health coach, in #health     │
+ │    ├─ ops            the homelab specialist          │
+ │    ├─ health         the health coach                │
  │    ├─ orchestrator ┐                                  │
  │    ├─ researcher   │ the Kanban team: they work on    │
- │    ├─ writer       │ cards, never chat in Discord     │
+ │    ├─ writer       │ cards, never chat in the app     │
  │    └─ reviewer     ┘                                  │
  │  Webapp (port 9120) ◄── traefik ◄── hermes.vps.sbbh.cloud ◄── browser, Hermes Mobile, laptop CLI
  │  plugins: memory wiki, Langfuse traces, delegation    │
@@ -30,8 +30,8 @@ covers:
 ```
 
 - **Container**: one `hermes` container runs everything ([`hermes.yaml`](../../../ansible/services/hermes.yaml)). Its data dir, `/opt/data/hermes/data` on the vps, is `/opt/data` inside, and restic backs it up hourly with every other Service.
-- **Gateway**: the long-running Hermes process (`gateway run`). It holds the Discord connection, runs each conversation and dispatches Kanban cards.
-- **Profile**: one persona of Hermes, with its own model, persona (`SOUL.md`), memory, skills and keys. All Profiles live in the one container and share its filesystem and its Discord bot. See [profiles.md](profiles.md).
+- **Gateway**: the long-running Hermes process (`gateway run`). It serves the Webapp, runs each conversation and dispatches Kanban cards.
+- **Profile**: one persona of Hermes, with its own model, persona (`SOUL.md`), memory, skills and keys. All Profiles live in the one container and share its filesystem and its gateway. See [profiles.md](profiles.md).
 - **Webapp**: Hermes's web UI, served by the gateway itself at <https://hermes.vps.sbbh.cloud> behind a password. It replaces the old dashboard on port 9119, which upstream deprecates and which is off here.
 - **Hermes Mobile**: the official phone app, which reaches every Profile through the Webapp, signed in with the same password, and pushes replies and approval prompts. See [mobile.md](mobile.md).
 - **Plugins**: installed into the data dir, so they survive a container recreate. hermes-memory-wiki adds long-term notes, langfuse sends traces to Langfuse Cloud, and advanced-delegation picks the model for subagents ([profiles.md](profiles.md#models-and-costs)). The ops Profile also gets the homelab plugin, and the health Profile the googlehealth plugin, both in this repo ([profiles.md](profiles.md#the-homelab-plugin), [profiles.md](profiles.md#the-health-profile)). So is renovate-cards, in ops, for [merging Renovate PRs from the app](safety.md#merging-from-the-app).
@@ -45,15 +45,11 @@ Why one container and not one per bot: the vps has little memory free, and each 
 
 ## How a message flows
 
-1. You post in Discord. Only the users in `DISCORD_ALLOWED_USERS` get an answer.
-2. In the home channel (`DISCORD_HOME_CHANNEL`), Hermes answers without being mentioned and opens a thread for each conversation. Scheduled jobs deliver to the [Hermes Mobile app](mobile.md). Elsewhere, mention the bot.
-3. The gateway runs in multiplexed mode: one bot serves several Profiles. It checks `gateway.profile_routes` in the default Profile's `config.yaml` for a route matching the channel, thread or user. The most specific match wins, and a channel route also covers that channel's threads.
-4. Two routes exist: #ops and its threads go to the **ops** Profile, and #health and its threads to the **health** Profile. Every other message falls to the **default** Profile: routing isn't a deny list, so the Discord allowlist is what keeps strangers out.
-5. A route whose target Profile doesn't exist makes the gateway reject the message. It doesn't fall back to default.
-6. That Profile answers. It may spawn subagents on cheaper or stronger models ([profiles.md](profiles.md)), and it asks you in Discord before any dangerous command ([safety.md](safety.md)).
-7. Asking default, in a new Hermes Mobile chat, to start a goal with `kanban_create` and triage on hands it to the Kanban team instead. Its progress and deliverable come back in that chat ([kanban.md](kanban.md)).
-
-Upstream: [multi-profile gateways](https://hermes-agent.nousresearch.com/docs/user-guide/multi-profile-gateways).
+1. You open a chat in the [Hermes Mobile app](mobile.md), signed in with the Webapp's password.
+2. The app's agent switcher picks the Profile: **default** for the assistant, **ops** for the homelab, **health** for the coach. Each chat belongs to one Profile.
+3. Scheduled jobs deliver to the same app, into a Profile's Inbox or as a push.
+4. That Profile answers. It may spawn subagents on cheaper or stronger models ([profiles.md](profiles.md)), and it asks you in the app before any dangerous command ([safety.md](safety.md)).
+5. Asking default, in a new Hermes Mobile chat, to start a goal with `kanban_create` and triage on hands it to the Kanban team instead. Its progress and deliverable come back in that chat ([kanban.md](kanban.md)).
 
 ## Tasks over MCP
 
@@ -105,7 +101,7 @@ Four skills in the default Profile help start the day and start and finish tasks
 
 plan-day and wrap-up also read the vault's `now.md` and `watching.md` and bring up an open loop when it becomes relevant, once: a ledger in the vault records what plan-day, wrap-up and the morning brief raised, so nothing comes back unless it changed ([vault.md](vault.md#hermess-own-notes)).
 
-morning-brief, plan-day and wrap-up also start on their own each day, at 06:30, 06:45 and 21:00 ([cron jobs](profiles.md#cron-jobs)). Run one by typing `/plan-day`, `/start-task <task>`, `/wrap-up` or `/morning-brief` as a message, or through Discord's `/skill` command: Hermes registers one `/skill` command with autocomplete instead of one command per skill, so these don't show in the command picker on their own. The skills live only on the vps, in `/opt/data/skills/productivity/` (setup steps 11 to 13 and 19 in [`hermes.yaml`](../../../ansible/services/hermes.yaml)'s header). After editing one, run `/reload-skills` in Discord.
+morning-brief, plan-day and wrap-up also start on their own each day, at 06:30, 06:45 and 21:00 ([cron jobs](profiles.md#cron-jobs)). Run one by typing `/plan-day`, `/start-task <task>`, `/wrap-up` or `/morning-brief` as a message in an app chat. The skills live only on the vps, in `/opt/data/skills/productivity/` (setup steps 11 to 13 and 19 in [`hermes.yaml`](../../../ansible/services/hermes.yaml)'s header). After editing one, run `/reload-skills` in Discord.
 
 ## Trip planning
 
@@ -119,7 +115,7 @@ The default Profile's **moto-trip-planning** skill plans a multi-day motorcycle 
 | [keys.md](keys.md) | How keys get from Bitwarden into each Profile, and why not through the Webapp |
 | [kanban.md](kanban.md) | How a goal becomes cards, the review loop, following a goal in the app, quota alerts, what a Deploy does to running cards |
 | [safety.md](safety.md) | Approvals, the socket proxy, resource limits, what one Profile can see of another, how ops looks at, Deploys and fixes live Hosts |
-| [mobile.md](mobile.md) | How the phone app reaches Hermes, its sign-in, setup, and what still needs Discord |
+| [mobile.md](mobile.md) | How the phone app reaches Hermes, its sign-in and setup |
 | [vault.md](vault.md) | Where the notes vault lives, which Profiles write it, the notes Hermes keeps there, its hourly history and how to roll a note back |
 | [running.md](running.md) | Deploying hermes, rotating a key, rolling back config, reading logs, common failures |
 

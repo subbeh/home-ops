@@ -1,5 +1,5 @@
 ---
-# Hermes Agent: a personal assistant on OpenCode Go models, chatted with over Discord, with its
+# Hermes Agent: a personal assistant on OpenCode Go models, chatted with in the Hermes Mobile app, served by its
 # Webapp at https://hermes.vps.sbbh.cloud. The Webapp refuses a non-loopback bind
 # without an auth provider, so it uses the bundled basic auth. How it all fits together:
 # docs/services/hermes/README.md.
@@ -23,12 +23,12 @@
 #      run 250 turns, so hermes_config sets delegation.max_iterations 100 and goals.max_turns 50 for every
 #      Profile. delegation.auto_resume stays off (the default): it spends tokens unattended.
 #   4. approvals.mode manual: the default `smart` lets a model approve dangerous commands; manual
-#      asks in Discord and denies after 5 minutes.
+#      asks in the app and denies after 5 minutes.
 #   5. Kanban team (docs/services/hermes/kanban.md): Profiles with no own bots;
 #      goals start in a new Hermes Mobile chat with default (Steward), asking it to run kanban_create
 #      with triage on (app chats refuse `/kanban create`: only its read verbs run there),
 #      whose subscription wakes default there on each card event. default's app chats have the
-#      kanban toolset (Hermes's own platform_toolsets.cli in its config.yaml; Discord's lacks it),
+#      kanban toolset (Hermes's own platform_toolsets.cli in its config.yaml),
 #      and its SOUL.md (user-approved) makes a wake a short status report, and
 #      the goal's own completion a post of its deliverable; it never acts on the board unasked. Models: orchestrator
 #      deepseek-v4.1-flash, researcher glm-5.3-flash, writer deepseek-v4-pro, reviewer
@@ -65,9 +65,9 @@
 #      for researcher (it runs GLM). default's delegation.fallback_providers is the same
 #      glm-5.3-flash list: the `fast` and `deep` routes inherit it.
 #   8. ops Profile (docs/services/hermes/profiles.md): model deepseek-v4.1-flash, the
-#      user-approved SOUL.md, no Kanban description. Its discord and cron toolsets leave out web
-#      and browser: ops will hold Deploy power, so no web page reaches its context. default's
-#      gateway.profile_routes sends #ops and its threads to ops.
+#      user-approved SOUL.md, no Kanban description. Its cli (app chats) and cron toolsets leave out web
+#      and browser: ops will hold Deploy power, so no web page reaches its context. The app's agent
+#      switcher picks it.
 #      ops' SOUL.md (user-approved) takes every claim about live state from a homelab tool call made
 #      for that message, since ops repeated earlier readings as current, and ends status answers and
 #      reports with a `Not checked:` line. In chat only: a cron run must answer exactly [SILENT].
@@ -89,7 +89,7 @@
 #  11. Focus skills plan-day, start-task and wrap-up, default Profile only
 #      (docs/services/hermes/README.md): drafted by Hermes, approved by the user, in
 #      /opt/data/skills/productivity/<name>/SKILL.md. Edit them there, then `/reload-skills` in
-#      Discord.
+#      an app chat.
 #  12. Cron jobs plan-day and wrap-up, default Profile (docs/services/hermes/profiles.md): daily
 #      at the start and end of the personal day in USER.md, and a MEMORY.md entry tells Hermes to
 #      move both when that changes. plan-day waits for an answer: replying to its Inbox item in the
@@ -176,13 +176,14 @@
 #      Store it in BWS as HERMES_OPENGYM_MCP_TOKEN, Deploy opengym and hermes. mcp_servers.opengym
 #      leaves out delete_routine: Hermes's approvals cover terminal commands, not MCP calls, so
 #      deletes stay in the app. health shares the token and the entry (step 21).
-#  21. health Profile, the coach in #health (docs/services/hermes/profiles.md#the-health-profile):
+#  21. health Profile, the coach (docs/services/hermes/profiles.md#the-health-profile):
 #      model deepseek-v4.1-flash, the user-approved SOUL.md (a coach, not a doctor, says when to see
 #      one, names the source of each fact, never edits the records), no Kanban description. It has
 #      mcp_servers.opengym but no mcp_servers.aven (no token), and terminal.cwd /vault/health, so
-#      default's now.md doesn't load as its context. Its discord toolsets leave out
+#      default's now.md doesn't load as its context. Its cli toolsets leave out
 #      code_execution: health's file tools cover the vault, and each execute_code script would need
-#      an approval in #health. default's gateway.profile_routes sends #health to it. Google Health API: a Google Cloud project with the API enabled, an
+#      an approval in the app. The app's
+#      agent switcher picks it. Google Health API: a Google Cloud project with the API enabled, an
 #      External consent screen published to "In production" (unverified is fine for one user;
 #      Testing refresh tokens die after 7 days), and a Web application OAuth client with redirect
 #      https://developers.google.com/oauthplayground. In the OAuth Playground, with those
@@ -194,7 +195,7 @@
 #      mean it's instruction, not enforcement.
 #  22. moto-trip-planning skill, default Profile (docs/services/hermes/README.md#trip-planning):
 #      SKILL.md plus references/, copied from its own repo into
-#      /opt/data/skills/productivity/moto-trip-planning/, then `/reload-skills` in Discord.
+#      /opt/data/skills/productivity/moto-trip-planning/, then `/reload-skills` in an app chat.
 #      shortcut: a hand copy doesn't follow edits in its repo, copy it again after each change;
 #      switch to `hermes skills install` from GitHub once that repo is pushed.
 #  23. Filing tasks, ops Profile only (docs/services/hermes/profiles.md#filing-tasks): the homelab
@@ -322,11 +323,10 @@
 # (docs/services/hermes/keys.md, https://github.com/NousResearch/hermes-agent/issues/147922).
 #
 # Adding a profile: list it under hermes_profiles with its key sets and config, and Deploy, which
-# creates it; then write its SOUL.md (docs/services/hermes/profiles.md). Discord settings stay in
-# env: they belong to the default profile only.
+# creates it; then write its SOUL.md (docs/services/hermes/profiles.md).
 # See https://hermes-agent.nousresearch.com/docs/user-guide/docker
 hermes:
-  description: Hermes Agent, a personal assistant on OpenCode Go reached over Discord and Hermes Mobile
+  description: Hermes Agent, a personal assistant on OpenCode Go reached over Hermes Mobile
 
   no_log: true
 
@@ -498,11 +498,6 @@ hermes:
           cron: {mirror_delivery: true}
           # Step 19: now.md loads as context through the vault's .hermes.md.
           terminal: {cwd: /vault}
-          # Steps 8 and 21: #ops and #health with their threads.
-          gateway:
-            profile_routes:
-              - {platform: discord, chat_id: "1567034921732808805", profile: ops}
-              - {platform: discord, chat_id: "1571462295673118761", profile: health}
           mcp_servers:
             aven:
               url: http://aven-mcp:3747/mcp
@@ -568,7 +563,7 @@ hermes:
             enabled: [advanced-delegation, hermes-mobile-app-connector, homelab, langfuse, memory-wiki, renovate-cards]
           # Step 8: no web or browser in chat or cron.
           platform_toolsets:
-            discord: [clarify, code_execution, computer_use, connections, cronjob, delegation, discord, discord_admin, file, image_gen, memory, session_search, skills, terminal, todo, tts, vision, homelab]
+            cli: [clarify, code_execution, computer_use, connections, cronjob, delegation, file, image_gen, memory, session_search, skills, terminal, todo, tts, vision, homelab]
             cron: [clarify, code_execution, computer_use, connections, cronjob, delegation, file, homelab, image_gen, memory, session_search, skills, terminal, todo, tts, vision]
           # Step 10.
           terminal: {env_passthrough: [GITHUB_ACTIONS_TOKEN]}
@@ -586,7 +581,7 @@ hermes:
           plugins:
             enabled: [advanced-delegation, crawl4ai, googlehealth, hermes-mobile-app-connector, langfuse, memory-wiki]
           platform_toolsets:
-            discord: [browser, clarify, computer_use, connections, cronjob, delegation, discord, discord_admin, file, googlehealth, image_gen, memory, session_search, skills, terminal, todo, tts, vision, web]
+            cli: [browser, clarify, computer_use, connections, cronjob, delegation, file, googlehealth, image_gen, memory, session_search, skills, terminal, todo, tts, vision, web]
           cron: {mirror_delivery: true}
           terminal: {cwd: /vault/health}
           mcp_servers:
@@ -605,7 +600,7 @@ hermes:
     - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/plugins/homelab"
       src: hermes/homelab
     # The only targets homelab_fix takes, each with its Services, which homelab_deploy picks from. ops
-    # posts what it reads to Discord, so without the private ones.
+    # sends what it reads to its model provider and the app, so without the private ones.
     - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/plugins/homelab/hosts.json"
       content: >-
         {{ dict(groups['all'] | zip(groups['all'] | map('extract', hostvars, 'services') | map('default', [])
@@ -709,16 +704,11 @@ hermes:
         # Step 30: the one folder the app and Webapp open files from (default /opt/data), so the
         # vault notes Steward names in a Kanban goal's chat open from their links.
         HERMES_DASHBOARD_FILES_ROOT: /vault
-        DISCORD_BOT_TOKEN: "{{ bws_secrets.HERMES_DISCORD_BOT_TOKEN }}"
-        DISCORD_ALLOWED_USERS: "{{ bws_secrets.HERMES_DISCORD_ALLOWED_USERS }}"
-        DISCORD_HOME_CHANNEL: "1566222287483576340"
-        DISCORD_FREE_RESPONSE_CHANNELS: "1566222287483576340,1567034921732808805,1571462295673118761"
-        DISCORD_FREE_RESPONSE_AUTO_THREAD: "true"
 
   gatus:
     endpoints:
       # The Webapp is the gateway's, so no answer means either is down. auth_required false would mean
-      # an open Webapp; platforms covers Discord and push, which its public status doesn't name.
+      # an open Webapp; platforms covers push, which its public status doesn't name.
       - name: hermes
         group: vps
         url: "https://hermes.{{ services_domain }}/api/status"

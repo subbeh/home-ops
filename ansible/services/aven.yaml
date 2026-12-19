@@ -17,7 +17,7 @@
 #      `aven: {url: "http://aven-mcp:3747/mcp", headers: {Authorization: "Bearer ${AVEN_MCP_TOKEN}"},
 #      tools: {exclude: [list_workspaces]}}`; Hermes fills the token from the Profile's .env (the aven
 #      Key set in hermes.yaml). Hermes should stay on the default workspace, so it isn't shown the
-#      others; tell it that in Discord too, for its memory. Deploy hermes.
+#      others; tell it that in an app chat too, for its memory. Deploy hermes.
 # See https://aventasks.dev/mcp/#http-and-containers
 aven:
   description: Sync server for the Aven task manager, plus the MCP server hermes uses
