@@ -71,7 +71,7 @@
 #      ops' SOUL.md (user-approved) takes every claim about live state from a homelab tool call made
 #      for that message, since ops repeated earlier readings as current, and ends status answers and
 #      reports with a `Not checked:` line. In chat only: a cron run must answer exactly [SILENT].
-#      default's SOUL.md (user-approved) sends questions about the vps to #ops: it sees only its own
+#      default's SOUL.md (user-approved) sends questions about the vps to the ops Profile: it sees only its own
 #      container, and once reported that as the whole Host.
 #   9. homelab plugin, ops Profile only (docs/services/hermes/profiles.md): shipped below and
 #      enabled in ops' plugins.enabled.
