@@ -83,14 +83,20 @@ restic:
         RESTIC_FORGET_ARGS: "--group-by tags --keep-hourly 12 --keep-daily 7 --keep-weekly 4 --keep-monthly 6"
         # go-cron, with a leading seconds field: every hour, on the hour.
         BACKUP_CRON: "0 0 * * * *"
+        # A dropped SFTP session leaves restic's lock behind, which fails every later forget, prune
+        # and check. unlock removes only stale ones. "|| true": see POST_COMMANDS_SUCCESS.
+        PRE_COMMANDS: restic unlock || true
         # Gatus's dead-man's-switch for this schedule, in gatus.yaml's backups.yaml.
         GATUS_TOKEN: "{{ bws_secrets.GATUS_EXTERNAL_TOKEN }}"
         GATUS_URL: "{{ restic_gatus_url }}/api/v1/endpoints/backups_restic-backup-{{ inventory_hostname }}/external"
         # "|| true": this runs under `set -e`, and a failed push must never be able
         # to stop the script before it clears /run/lock/backup.lock, or every run
         # after a Gatus hiccup silently skips as "already running" forever.
+        # resticker only logs a failed forget and still runs the success commands, so they read its
+        # exit code, $forget_rc, from the script that evals them. Unset counts as failed.
         POST_COMMANDS_SUCCESS: |-
-          curl -fsS -X POST -H "Authorization: Bearer ${GATUS_TOKEN}" "${GATUS_URL}?success=true" || true
+          [ "$forget_rc" = 0 ] && query="success=true" || query="success=false&error=forget+failed"
+          curl -fsS -X POST -H "Authorization: Bearer ${GATUS_TOKEN}" "${GATUS_URL}?${query}" || true
         POST_COMMANDS_FAILURE: |-
           curl -fsS -X POST -H "Authorization: Bearer ${GATUS_TOKEN}" "${GATUS_URL}?success=false&error=backup+failed" || true
 
@@ -108,11 +114,14 @@ restic:
         RESTIC_BACKUP_ARGS: "--one-file-system --exclude-caches --exclude /data/restic/ssh"
         RESTIC_FORGET_ARGS: "--prune --group-by tags --keep-hourly 12 --keep-daily 7 --keep-weekly 4 --keep-monthly 6"
         BACKUP_CRON: "0 15 * * * *"
+        # See restic-backup.
+        PRE_COMMANDS: restic unlock || true
         GATUS_TOKEN: "{{ bws_secrets.GATUS_EXTERNAL_TOKEN }}"
         GATUS_URL: "{{ restic_gatus_url }}/api/v1/endpoints/backups_restic-nas-backup-{{ inventory_hostname }}/external"
-        # "|| true": see restic-backup.
+        # "|| true" and $forget_rc: see restic-backup.
         POST_COMMANDS_SUCCESS: |-
-          curl -fsS -X POST -H "Authorization: Bearer ${GATUS_TOKEN}" "${GATUS_URL}?success=true" || true
+          [ "$forget_rc" = 0 ] && query="success=true" || query="success=false&error=forget+failed"
+          curl -fsS -X POST -H "Authorization: Bearer ${GATUS_TOKEN}" "${GATUS_URL}?${query}" || true
         POST_COMMANDS_FAILURE: |-
           curl -fsS -X POST -H "Authorization: Bearer ${GATUS_TOKEN}" "${GATUS_URL}?success=false&error=backup+failed" || true
 
@@ -137,6 +146,12 @@ restic:
         SKIP_INIT: "true"
         RESTIC_CHECK_ARGS: "--read-data-subset=5%"
         CHECK_CRON: "0 30 5 1 * *"
+        GATUS_TOKEN: "{{ bws_secrets.GATUS_EXTERNAL_TOKEN }}"
+        GATUS_URL: "{{ restic_gatus_url }}/api/v1/endpoints/backups_restic-check-{{ inventory_hostname }}/external"
+        POST_COMMANDS_SUCCESS: |-
+          curl -fsS -X POST -H "Authorization: Bearer ${GATUS_TOKEN}" "${GATUS_URL}?success=true"
+        POST_COMMANDS_FAILURE: |-
+          curl -fsS -X POST -H "Authorization: Bearer ${GATUS_TOKEN}" "${GATUS_URL}?success=false&error=check+failed"
 
     - name: restic-nas-check
       image: mazzolino/restic:1.8.2@sha256:685293a0bc77eb054b74b207561e7d2eda6cfc910984c5a93db8f253055118e2
@@ -149,3 +164,9 @@ restic:
         RESTIC_CHECK_ARGS: "--read-data-subset=5%"
         # An hour after restic-check, at :30 like it, clear of both backups.
         CHECK_CRON: "0 30 6 1 * *"
+        GATUS_TOKEN: "{{ bws_secrets.GATUS_EXTERNAL_TOKEN }}"
+        GATUS_URL: "{{ restic_gatus_url }}/api/v1/endpoints/backups_restic-nas-check-{{ inventory_hostname }}/external"
+        POST_COMMANDS_SUCCESS: |-
+          curl -fsS -X POST -H "Authorization: Bearer ${GATUS_TOKEN}" "${GATUS_URL}?success=true"
+        POST_COMMANDS_FAILURE: |-
+          curl -fsS -X POST -H "Authorization: Bearer ${GATUS_TOKEN}" "${GATUS_URL}?success=false&error=check+failed"

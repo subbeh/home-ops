@@ -64,6 +64,8 @@ gatus:
       content: "{{ {'endpoints': networks | gatus_endpoints(devices)} | to_nice_yaml(indent=2) }}"
     # The backup heartbeats of each Host restic is assigned to: its backups (Storage Box and
     # pve-nas) and its SQLite copies push here (restic.yaml), so a new restic Host needs a Deploy of gatus.
+    # The monthly checks push too, and alert on the first failure. They have no heartbeat: every
+    # gatus restart resets its timer, so a monthly one would hardly ever fire.
     - dest: "{{ services_gatus_dir }}/backups.yaml"
       content: |
         external-endpoints:
@@ -75,7 +77,7 @@ gatus:
               interval: 1h
             alerts:
               - type: pushover
-                description: "restic hourly backup on {{ host }} hasn't checked in"
+                description: "restic hourly backup or forget on {{ host }} failed or didn't run"
                 send-on-resolved: true
           - name: restic-nas-backup-{{ host }}
             group: backups
@@ -84,7 +86,7 @@ gatus:
               interval: 1h
             alerts:
               - type: pushover
-                description: "restic hourly backup to pve-nas on {{ host }} hasn't checked in"
+                description: "restic hourly backup or forget to pve-nas on {{ host }} failed or didn't run"
                 send-on-resolved: true
           - name: sqlite-copies-{{ host }}
             group: backups
@@ -94,6 +96,24 @@ gatus:
             alerts:
               - type: pushover
                 description: "SQLite copies before the restic backup on {{ host }} failed or didn't run"
+                send-on-resolved: true
+          - name: restic-check-{{ host }}
+            group: backups
+            token: {{ bws_secrets.GATUS_EXTERNAL_TOKEN | to_json }}
+            alerts:
+              - type: pushover
+                description: "restic monthly check of the Storage Box repository on {{ host }} failed"
+                failure-threshold: 1
+                success-threshold: 1
+                send-on-resolved: true
+          - name: restic-nas-check-{{ host }}
+            group: backups
+            token: {{ bws_secrets.GATUS_EXTERNAL_TOKEN | to_json }}
+            alerts:
+              - type: pushover
+                description: "restic monthly check of the pve-nas repository on {{ host }} failed"
+                failure-threshold: 1
+                success-threshold: 1
                 send-on-resolved: true
         {% endfor %}
     # Root disk use on Gatus's own Host, pushed by the cron in tasks/gatus-disk.yaml. The heartbeat
