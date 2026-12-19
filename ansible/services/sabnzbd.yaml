@@ -45,7 +45,7 @@ sabnzbd:
         # address, so list both forms. The entrypoint only edits lines already in the ini, which 5.2
         # writes on its first start; older images (5.1.3, the first 5.2.0 digest) ignore these.
         SABNZBD__VERIFY_XFF_HEADER: "1"
-        SABNZBD__XFF_TRUSTED_HOSTS: "10.11.20.1, ::ffff:10.11.20.1"
+        SABNZBD__XFF_TRUSTED_HOSTS: "{{ networks.servers.addresses.opnsense }}, ::ffff:{{ networks.servers.addresses.opnsense }}"
 
   homepage:
     group: Media
