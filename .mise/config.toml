@@ -23,7 +23,7 @@ _.file                    = "{{config_root}}/.env"
 # httpx for the oxlorg.opnsense modules, which run on the controller (playbooks/opnsense.yaml).
 "pipx:ansible-core" = { version = "2.22.1", with = ["httpx"] }
 "pipx:pre-commit" = "4.7.0"
-just = "1.59.0"
+just = "1.60.0"
 bitwarden-secrets-manager = "2.1.0"
 terraform = "1.17.3"
 d2 = "0.12.0"
