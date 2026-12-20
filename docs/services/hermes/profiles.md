@@ -151,6 +151,7 @@ Cron scripts get a scrubbed env, so `GITHUB_ACTIONS_TOKEN` (the `github` Key set
 
 - **Own**: `config.yaml`, `SOUL.md`, memory, skills, sessions, `.env` keys, cron jobs. The default Profile's home is the data dir itself (`/opt/data`); each other Profile's is `/opt/data/profiles/<name>`.
 - **Shared**: the container, its filesystem, and the gateway. One Profile's terminal can read another Profile's files and keys; [safety.md](safety.md) says what that means.
+- **Low-disk notice**: the gateway asks each Profile with a home channel, weekly while the disk is low, whether to delete old chat history, unless its own `config.yaml` sets `sessions.auto_prune`. default and health set it `false` (keep everything), so only ops asks.
 - **Webapp settings** stay in default's `config` and serve every Profile.
 
 ## Models and costs

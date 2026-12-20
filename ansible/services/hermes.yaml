@@ -300,6 +300,11 @@
 #      relay, encrypted end to end. HERMES_DASHBOARD_FILES_ROOT below moves the files the app and
 #      Webapp may open from /opt/data to /vault.
 #
+# Low-disk notice: the gateway asks each Profile with a home channel, once a week while the disk is
+# low, whether to delete old chat history, unless that Profile's own config.yaml sets
+# sessions.auto_prune. default and health set it false (keep all history, counts as an answer), so
+# only ops asks.
+#
 # A Deploy kills running Kanban workers; the fixed hostname below lets their cards requeue
 # (docs/services/hermes/kanban.md). Deploy from main only, after `hermes kanban list`.
 #
@@ -496,6 +501,7 @@ hermes:
           webapp: {enabled: true, host: 0.0.0.0, port: 9120, public_url: "https://hermes.{{ services_domain }}"}
           # Step 12.
           cron: {mirror_delivery: true}
+          sessions: {auto_prune: false}
           # Step 19: now.md loads as context through the vault's .hermes.md.
           terminal: {cwd: /vault}
           mcp_servers:
@@ -583,6 +589,7 @@ hermes:
           platform_toolsets:
             cli: [browser, clarify, computer_use, connections, cronjob, delegation, file, googlehealth, image_gen, memory, session_search, skills, terminal, todo, tts, vision, web]
           cron: {mirror_delivery: true}
+          sessions: {auto_prune: false}
           terminal: {cwd: /vault/health}
           mcp_servers:
             opengym: *hermes_opengym_mcp
