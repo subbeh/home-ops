@@ -41,7 +41,7 @@ copyparty:
             A: admin
 
   containers:
-    - image: copyparty/ac:1.20.29@sha256:ffcff10d6af531bc237ab09a2df6e591fb46bfd580366e956f8c964f138d2a1c
+    - image: copyparty/ac:1.20.29@sha256:49ce86721f5506dbc4338c565a9a078c93d3ea5d582bfce6b2f0575cffa7b9b1
       ports:
         - "3923:3923"
       volumes:
