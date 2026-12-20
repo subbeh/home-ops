@@ -34,7 +34,7 @@ aven:
 
   containers:
     - name: aven
-      image: ghcr.io/raine/aven:0.1.56@sha256:5cee4765888305876dada7ffbcda74373b5c31da9c4f3a787a3d15054d5bdf3b
+      image: ghcr.io/raine/aven:0.1.57@sha256:73f0d865f1f1d9f9367fb62532b60655acf241698e83b6254620000fd08f170f
       labels:
         traefik.enable: "true"
         traefik.http.services.aven.loadbalancer.server.port: "3746"
@@ -44,7 +44,7 @@ aven:
         - "{{ services_data_dir }}/aven/data:/data"
         - "{{ services_data_dir }}/shared:/shared"
     - name: aven-mcp
-      image: ghcr.io/raine/aven:0.1.56@sha256:5cee4765888305876dada7ffbcda74373b5c31da9c4f3a787a3d15054d5bdf3b
+      image: ghcr.io/raine/aven:0.1.57@sha256:73f0d865f1f1d9f9367fb62532b60655acf241698e83b6254620000fd08f170f
       # Wildcard bind so hermes can reach it over the services network; --sync replaces aven daemon.
       # shortcut: --workspace only sets the default, every tool can still name another workspace;
       # upgrade when aven can scope a token or device to one workspace.
