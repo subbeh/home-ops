@@ -19,8 +19,20 @@
 #      Key set in hermes.yaml). Hermes should stay on the default workspace, so it isn't shown the
 #      others; tell it that in an app chat too, for its memory. Deploy hermes.
 # See https://aventasks.dev/mcp/#http-and-containers
+#
+# aven-tunnel gives ChatGPT the same MCP server through OpenAI's Secure MCP Tunnel: it polls OpenAI
+# over outbound HTTPS, so there is no public hostname or port. ChatGPT may see and change every
+# workspace, and OpenAI receives what it reads. Run only one tunnel client per tunnel: when moving
+# Hosts, stop the old one first. One-time setup, also for opengym-tunnel:
+#   1. On https://platform.openai.com/settings/organization/tunnels create a tunnel linked to the
+#      ChatGPT workspace; its ID is AVEN_TUNNEL_ID (OPENGYM_TUNNEL_ID for openGym).
+#   2. On https://platform.openai.com/settings/organization/api-keys create a Restricted key with only
+#      Tunnels Read and Use: OPENAI_TUNNEL_API_KEY, shared by both. The tunnels stop when it expires.
+#   3. Deploy, then on https://chatgpt.com/plugins choose "Add custom MCP server", with Connection:
+#      Tunnel and no authentication (the form defaults to OAuth).
+# See https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
 aven:
-  description: Sync server for the Aven task manager, plus the MCP server hermes uses
+  description: Sync server for the Aven task manager, plus the MCP server hermes and ChatGPT use
 
   no_log: true
 
@@ -58,6 +70,20 @@ aven:
         AVEN_CONFIG_DIR: /data/config
         # This device's sync keys live in the state dir, so keep it on the volume.
         XDG_STATE_HOME: /data/state
+    - name: aven-tunnel
+      image: ghcr.io/openai/tunnel-client:v0.0.23@sha256:6142bf2ce43d806076f2feaeb1517c526117febd68a6b458b7b9dc9d3225a1b7
+      memory: 128m
+      env:
+        CONTROL_PLANE_API_KEY: "{{ bws_secrets.OPENAI_TUNNEL_API_KEY }}"
+        CONTROL_PLANE_TUNNEL_ID: "{{ bws_secrets.AVEN_TUNNEL_ID }}"
+        MCP_SERVER_URL: http://aven-mcp:3747/mcp
+        # Sent only to aven-mcp, never to OpenAI.
+        MCP_EXTRA_HEADERS: "Authorization: Bearer {{ bws_secrets.AVEN_MCP_TOKEN }}"
+        MCP_OAUTH_DISCOVERY: disabled
+        # aven-mcp may still be starting; without this the one startup probe fails for good.
+        MCP_STARTUP_WAIT_TIMEOUT: 2m
+        # Beyond loopback for Gatus; the admin UI stays off by default.
+        HEALTH_LISTEN_ADDR: ":8080"
 
   gatus:
     endpoints:
@@ -75,6 +101,14 @@ aven:
         url: "http://aven-mcp:3747/mcp"
         conditions:
           - "[STATUS] == 401"
+      # Still a 200 when aven-mcp refuses the token, so match the body. An expired OpenAI key isn't
+      # noticed.
+      - name: aven-tunnel
+        group: vps
+        url: "http://aven-tunnel:8080/readyz"
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY] != pat(*requires auth*)"
 
   homepage:
     icon: mdi-checkbox-marked-outline

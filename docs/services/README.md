@@ -7,7 +7,7 @@ Every Service defined in [`ansible/services/`](../../ansible/services/). Version
 |---|---|---|---|---|
 | [atuin](../../ansible/services/atuin.yaml) | Sync server for Atuin shell history, plus an Atuin AI server backed by OpenAI | vps | [atuin.vps.sbbh.cloud](https://atuin.vps.sbbh.cloud)<br>[atuin-ai.vps.sbbh.cloud](https://atuin-ai.vps.sbbh.cloud) |  |
 | [audiobookshelf](../../ansible/services/audiobookshelf.yaml) | Audiobook server and player | nas-media | [audiobookshelf.svc.sbbh.cloud](https://audiobookshelf.svc.sbbh.cloud) |  |
-| [aven](../../ansible/services/aven.yaml) | Sync server for the Aven task manager, plus the MCP server hermes uses | vps | [aven.vps.sbbh.cloud](https://aven.vps.sbbh.cloud) |  |
+| [aven](../../ansible/services/aven.yaml) | Sync server for the Aven task manager, plus the MCP server hermes and ChatGPT use | vps | [aven.vps.sbbh.cloud](https://aven.vps.sbbh.cloud) |  |
 | [backrest](../../ansible/services/backrest.yaml) | Web UI to browse and restore the restic backups | vps | [backups.vps.sbbh.cloud](https://backups.vps.sbbh.cloud) |  |
 | [booter](../../ansible/services/booter.yaml) | PXE server that boots the k8s Hosts into Talos maintenance mode | nas-svc |  |  |
 | [calibre-web-automated](../../ansible/services/calibre-web-automated.yaml) | Ebook library that imports new books from its ingest folder | nas-media | [calibre-web-automated.svc.sbbh.cloud](https://calibre-web-automated.svc.sbbh.cloud) |  |

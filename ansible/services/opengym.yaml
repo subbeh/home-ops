@@ -7,8 +7,13 @@
 # http://opengym-mcp:3100/mcp. opengym-web proxies /mcp to a container named `mcp`, which doesn't
 # exist, so the tools stay off the public route. The token's setup is in hermes.yaml's header.
 # See https://github.com/DuarteSantos8/openGym/blob/main/docs/MCP_REMOTE.md
+#
+# opengym-tunnel gives ChatGPT the same tools; its setup is in aven.yaml's header. Its own token,
+# OPENGYM_CHATGPT_TOKEN, comes from Settings > Integrations > API tokens in openGym.
 opengym:
   description: Workout tracker
+
+  no_log: true
 
   files:
     - dest: "{{ services_data_dir }}/opengym/data"
@@ -49,6 +54,21 @@ opengym:
         # Turns away browser pages from other origins; hermes sends no Origin.
         ORIGIN: "https://gym.{{ services_domain }}"
 
+    - name: opengym-tunnel
+      image: ghcr.io/openai/tunnel-client:v0.0.23@sha256:6142bf2ce43d806076f2feaeb1517c526117febd68a6b458b7b9dc9d3225a1b7
+      memory: 128m
+      env:
+        CONTROL_PLANE_API_KEY: "{{ bws_secrets.OPENAI_TUNNEL_API_KEY }}"
+        CONTROL_PLANE_TUNNEL_ID: "{{ bws_secrets.OPENGYM_TUNNEL_ID }}"
+        MCP_SERVER_URL: http://opengym-mcp:3100/mcp
+        # Sent only to opengym-mcp, never to OpenAI.
+        MCP_EXTRA_HEADERS: "Authorization: Bearer {{ bws_secrets.OPENGYM_CHATGPT_TOKEN }}"
+        MCP_OAUTH_DISCOVERY: disabled
+        # opengym-mcp may still be starting; without this the one startup probe fails for good.
+        MCP_STARTUP_WAIT_TIMEOUT: 2m
+        # Beyond loopback for Gatus; the admin UI stays off by default.
+        HEALTH_LISTEN_ADDR: ":8080"
+
   gatus:
     endpoints:
       # Through opengym-web to opengym-api, so it covers both.
@@ -63,3 +83,11 @@ opengym:
         url: "http://opengym-mcp:3100/mcp/health"
         conditions:
           - "[STATUS] == 200"
+      # Still a 200 when opengym-mcp refuses the token, so match the body. An expired OpenAI key isn't
+      # noticed.
+      - name: opengym-tunnel
+        group: vps
+        url: "http://opengym-tunnel:8080/readyz"
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY] != pat(*requires auth*)"
