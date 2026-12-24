@@ -301,9 +301,11 @@
 #      Webapp may open from /opt/data to /vault.
 #  33. Voice messages (docs/services/hermes/mobile.md): hermes_config pins stt.provider local, so
 #      faster-whisper transcribes on the vps with its default base model, in English, and audio goes
-#      to no third party. The image leaves faster-whisper out, so after the first Deploy:
-#      `docker exec hermes hermes pm install --extra stt-whisper`, then `docker restart hermes`. It
-#      installs into the data dir, so it survives recreation; the model downloads on first use.
+#      to no third party. The model downloads on first use and unloads after 5 idle minutes; by
+#      default it would stay in the gateway's memory for good. The image leaves faster-whisper out,
+#      so after the first Deploy: `docker exec hermes hermes pm install --extra stt-whisper`, then
+#      `docker restart hermes`. It installs into /opt/data/installs, so it survives recreation, and
+#      the first start on a new image rebuilds it (docker/stage2-hook.sh in the image).
 #
 # Low-disk notice: the gateway asks each Profile with a home channel, once a week while the disk is
 # low, whether to delete old chat history, unless that Profile's own config.yaml sets
@@ -458,7 +460,7 @@ hermes:
       security:
         allow_lazy_installs: false
       # Step 33.
-      stt: {provider: local}
+      stt: {provider: local, local: {unload_after_idle_seconds: 300}}
       # Step 14.
       auxiliary:
         compression: {provider: opencode-go, model: deepseek-v4.1-flash, reasoning_effort: low}
