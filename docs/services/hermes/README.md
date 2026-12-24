@@ -41,7 +41,7 @@ covers:
 - **Vault**: a folder of markdown notes, synced with the laptop and mounted at `/vault`, where default and the Kanban Profiles keep their notes and the health Profile reads your records in `health/` and keeps its coach log in `health/coach/`, with an hourly git history. See [vault.md](vault.md).
 - **Web**: web search goes to the `searxng` Service, and page reads go to the `crawl4ai` Service on nuc-svc. See [Web search and page reads](#web-search-and-page-reads).
 
-Why one container and not one per bot: the vps has little memory free, and each extra gateway costs about 400 MiB. So every new bot is a new Profile, never a new container. The price is weaker isolation between Profiles, covered in [safety.md](safety.md).
+Why one container and not one per bot: each extra gateway costs about 400 MiB of the vps's memory. So every new bot is a new Profile, never a new container. The price is weaker isolation between Profiles, covered in [safety.md](safety.md).
 
 ## How a message flows
 

@@ -39,7 +39,7 @@
 #      review costs under 1% of its monthly allowance (kimi took 114% in 11 days), so the 40-turn
 #      limit is the only one. shortcut: no cap on review rounds, upgrade if reviewer spend passes
 #      about 10% of mimo's allowance in a month. The kanban keys in hermes_config: orchestrator
-#      owns fanned-out goals, researcher gets unassigned cards, no review dispatch, and one card
+#      owns fanned-out goals, researcher gets unassigned cards, no review dispatch, and two cards
 #      at a time. The orchestrator's cli toolsets are kanban and memory only. No ops profile on the board.
 #      A notice carries only the summary's first line, so the researcher, writer and reviewer SOUL.md
 #      each write their full output to a markdown file listed in kanban_complete's `artifacts`,
@@ -489,7 +489,7 @@ hermes:
         orchestrator_profile: orchestrator
         default_assignee: researcher
         review_dispatch: false
-        max_in_progress: 1
+        max_in_progress: 2
     # Each Profile: the key sets its .env gets, the keys merged into its config.yaml (setup step 1),
     # and a Kanban Profile's description. The Deploy creates a listed Profile that's missing.
     hermes_profiles:
@@ -685,11 +685,11 @@ hermes:
       # Kanban claims carry the hostname, and the dispatcher reclaims dead workers only for its own
       # host; the default (the container ID) changes on each recreate, leaving cards to the 15m TTL.
       hostname: hermes
-      # The vps has 3.8 GB, so a runaway agent would OOM other Services; this keeps it in its own
+      # A runaway agent could OOM the vps's other Services; this keeps it in its own
       # cgroup. About 0.55 GB after a restart, growing over a day, plus about 290 MB per Kanban worker,
-      # capped at 1 by kanban.max_in_progress (docs/services/hermes/safety.md#resource-limits).
-      memory: 2g
-      cpus: 1.5
+      # capped at 2 by kanban.max_in_progress (docs/services/hermes/safety.md#resource-limits).
+      memory: 4g
+      cpus: 3
       # Home ingress names have no public record; like Gatus, reach HAProxy on OPNsense over the
       # tailnet's subnet route.
       etc_hosts: "{{ {'crawl4ai.' ~ ingress_domain: networks.servers.addresses.opnsense} }}"

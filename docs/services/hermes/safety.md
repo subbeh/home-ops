@@ -47,19 +47,19 @@ Hermes may list containers and read their logs, so it can tell what's wrong with
 
 ## Resource limits
 
-The vps has 3.8 GB of memory, so a runaway agent could get other Services killed for memory. The container has its own memory and CPU caps in `hermes.yaml`: 2 GiB and 1.5 CPUs.
+A runaway agent could get the vps's other Services killed for memory. So the container has its own memory and CPU caps in `hermes.yaml`: 4 GiB and 3 CPUs, of the vps's 7.6 GiB and 4 CPUs.
 
 - **At rest**: about 0.55 GB a minute after a restart, nearly all of it the gateway, which also serves the Webapp. It grows over a day: by about 0.25 GB when last measured, while the old dashboard still ran beside it.
-- **Kanban workers**: each running card is a worker process (`agent.managed_worker`, a child of the gateway) of about 290 MB. `kanban.max_in_progress: 1`, pinned in `hermes_config`, lets one run at a time; the rest wait as `ready`. Two at once froze the gateway, which killed both workers ([Gateway stalls](#gateway-stalls)).
-- **Swap**: the vps has a 2 GB swapfile, with `vm.swappiness = 100` ([rebuild-vps.md](../../runbooks/rebuild-vps.md)). Docker lets a capped container swap as much again as its cap, so hermes can reach 2 GiB of RAM plus 2 GiB of swap.
+- **Kanban workers**: each running card is a worker process (`agent.managed_worker`, a child of the gateway) of about 290 MB. `kanban.max_in_progress: 2`, pinned in `hermes_config`, lets two run at a time; the rest wait as `ready`. When the vps had half the memory, two at once froze the gateway, which killed both workers. That can happen again if memory runs short ([Gateway stalls](#gateway-stalls)).
+- **Swap**: the vps has a 2 GB swapfile, with `vm.swappiness = 100` ([rebuild-vps.md](../../runbooks/rebuild-vps.md)). Docker lets a capped container swap as much again as its cap, so hermes can fill its 4 GiB of RAM and then the whole swapfile.
 
 ### Gateway stalls
 
 Symptom: `heartbeat blocked for more than 10 seconds` in `docker logs hermes`, then `Managed worker lost: managed_worker_failed`, and the card's worker dies. It hit research cards that read many pages.
 
-- **Cause**: memory, not a lock. Without swap, the vps kept only about 860 MB for its page cache, so the kernel kept evicting Hermes's own code (Python, its venvs) and reading it back from disk: hermes read 841 GB from disk in 20 hours, 10 times more than any other container. A worker shrinks the cache further, and the gateway's event loop then waits seconds on each page it touches.
+- **Cause**: memory, not a lock. With half the memory and no swap, the vps kept only about 860 MB for its page cache, so the kernel kept evicting Hermes's own code (Python, its venvs) and reading it back from disk: hermes read 841 GB from disk in 20 hours, 10 times more than any other container. A worker shrinks the cache further, and the gateway's event loop then waits seconds on each page it touches.
 - **Telling sign**: the loop thread's traceback, printed with each heartbeat line, lands on trivial code (a path join, a `stat`) and differs every time. Check with `workingset_refault_file` in the container's `memory.stat` under `/sys/fs/cgroup/system.slice/docker-<id>.scope/`, and with `/proc/pressure/io`.
-- **Fix**: the swapfile, so idle memory (karakeep) goes to disk once instead of Hermes's code being re-read all the time. If stalls come back, the vps needs more memory or fewer Services.
+- **Fix**: the swapfile, so idle memory (karakeep) goes to disk once instead of Hermes's code being re-read all the time. The vps has since doubled its memory. If stalls come back, set `kanban.max_in_progress` to 1, or give the vps more memory or fewer Services.
 - Confusing part: unset isn't unlimited. Hermes then derives a cap from `/proc/meminfo`, which shows the vps's whole memory and not the container's limit, so it allowed 7 workers.
 - The gateway reads the cap at startup: after changing it, `docker restart hermes` (check `hermes kanban list` first, since a restart kills running workers).
 
@@ -71,7 +71,7 @@ What that exposes most is ops' Semaphore token. With it, any Profile can run any
 
 Hermes's `plugins.isolation: host` would run a Profile's plugins in a process of their own, away from other Profiles' plugin code. It stays off for ops: the app connector is a platform adapter, which that mode refuses to load, so ops would lose its app pushes, and `/renovate` would fail because it posts its own message. The terminals could still read the token from disk. Look again if upstream lets platform plugins load in that mode.
 
-In its app chats, default holds the kanban tools beside web and browser, so a page that takes it over could create or edit cards that spend the model allowance. The user accepted this for [goals in the app](kanban.md#following-a-goal-in-the-app). What bounds it today: `kanban.max_in_progress: 1` runs one card at a time ([Resource limits](#resource-limits)), and quota-alerts pushes a [spend spike](kanban.md#quota-alerts).
+In its app chats, default holds the kanban tools beside web and browser, so a page that takes it over could create or edit cards that spend the model allowance. The user accepted this for [goals in the app](kanban.md#following-a-goal-in-the-app). What bounds it today: `kanban.max_in_progress: 2` runs at most two cards at a time ([Resource limits](#resource-limits)), and quota-alerts pushes a [spend spike](kanban.md#quota-alerts).
 
 Langfuse traces carry metadata only, so chat content stays off Langfuse Cloud ([profiles.md](profiles.md)).
 
