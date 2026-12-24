@@ -134,6 +134,12 @@ restic:
         RESTIC_PASSWORD: "{{ restic_password }}"
         SKIP_INIT: "true"
         PRUNE_CRON: "0 30 4 * * *"
+        GATUS_TOKEN: "{{ bws_secrets.GATUS_EXTERNAL_TOKEN }}"
+        GATUS_URL: "{{ restic_gatus_url }}/api/v1/endpoints/backups_restic-prune-{{ inventory_hostname }}/external"
+        POST_COMMANDS_SUCCESS: |-
+          curl -fsS -X POST -H "Authorization: Bearer ${GATUS_TOKEN}" "${GATUS_URL}?success=true"
+        POST_COMMANDS_FAILURE: |-
+          curl -fsS -X POST -H "Authorization: Bearer ${GATUS_TOKEN}" "${GATUS_URL}?success=false&error=prune+failed"
 
     - name: restic-check
       image: mazzolino/restic:1.8.2@sha256:685293a0bc77eb054b74b207561e7d2eda6cfc910984c5a93db8f253055118e2
@@ -145,7 +151,8 @@ restic:
         # Only restic-backup is allowed to initialize the repository.
         SKIP_INIT: "true"
         RESTIC_CHECK_ARGS: "--read-data-subset=5%"
-        CHECK_CRON: "0 30 5 1 * *"
+        # Twice a month: gatus.yaml's overdue endpoints look back 30 days, less than some months.
+        CHECK_CRON: "0 30 5 1,16 * *"
         GATUS_TOKEN: "{{ bws_secrets.GATUS_EXTERNAL_TOKEN }}"
         GATUS_URL: "{{ restic_gatus_url }}/api/v1/endpoints/backups_restic-check-{{ inventory_hostname }}/external"
         POST_COMMANDS_SUCCESS: |-
@@ -163,7 +170,7 @@ restic:
         SKIP_INIT: "true"
         RESTIC_CHECK_ARGS: "--read-data-subset=5%"
         # An hour after restic-check, at :30 like it, clear of both backups.
-        CHECK_CRON: "0 30 6 1 * *"
+        CHECK_CRON: "0 30 6 1,16 * *"
         GATUS_TOKEN: "{{ bws_secrets.GATUS_EXTERNAL_TOKEN }}"
         GATUS_URL: "{{ restic_gatus_url }}/api/v1/endpoints/backups_restic-nas-check-{{ inventory_hostname }}/external"
         POST_COMMANDS_SUCCESS: |-
