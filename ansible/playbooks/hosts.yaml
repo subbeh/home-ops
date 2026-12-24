@@ -91,7 +91,7 @@
       ansible.builtin.apt:
         # Its web server's libraries are Recommends, beside a compiler, matplotlib and scipy, so only those.
         # Glances 4 loads its UI templates even with --disable-webui, so it needs jinja2 too.
-        name: "{{ ['glances'] + (['python3-bottle'] if ansible_facts.distribution == 'Ubuntu' else ['python3-uvicorn', 'python3-jinja2']) }}"
+        name: "{{ ['glances'] + (['python3-bottle'] if glances_version == 3 else ['python3-uvicorn', 'python3-jinja2']) }}"
         install_recommends: false
 
     # Replaces any packaged unit of the same name whole.
@@ -160,6 +160,8 @@
     - name: Create ops' read-only user
       ansible.builtin.user:
         name: ops
+        # Fixed where Services run: on a fresh Host the next free uid is 1001, which owns Semaphore's data.
+        uid: "{{ 2001 if services is defined else omit }}"
         shell: /bin/bash
         groups: [systemd-journal]
 
@@ -178,6 +180,15 @@
         owner: ops
         group: ops
         mode: "0600"
+
+    # Ubuntu 26.04 defaults to sudo-rs, whose sudoers has no regexes, and ops' list needs them. It
+    # ships classic sudo beside it; visudo switches along.
+    - name: Use classic sudo where sudo-rs is the default
+      ansible.builtin.command: update-alternatives --set sudo /usr/bin/sudo.ws
+      args:
+        removes: /usr/lib/cargo/bin/sudo
+      register: _sudo
+      changed_when: _sudo.stdout is search('to provide')
 
     - name: Let ops run root reads only
       ansible.builtin.copy:
