@@ -12,8 +12,6 @@ remote:
       ansible_host: vps.tailnet-7233.ts.net
       services_domain: vps.sbbh.cloud
       services: [traefik, syncthing, aven, opengym, restic, backrest, gatus, semaphore, atuin, docker-socket-proxy, hermes, searxng, unifi, dufs, homepage]
-      # Ubuntu packages an older Glances than Debian; homepage's widgets need its API version.
-      glances_version: 3
 
 local:
   hosts:
