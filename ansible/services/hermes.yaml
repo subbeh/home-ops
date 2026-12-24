@@ -299,6 +299,11 @@
 #      the agents, then Settings > Notifications > Set up notifications. Pushes go through Nous's
 #      relay, encrypted end to end. HERMES_DASHBOARD_FILES_ROOT below moves the files the app and
 #      Webapp may open from /opt/data to /vault.
+#  33. Voice messages (docs/services/hermes/mobile.md): hermes_config pins stt.provider local, so
+#      faster-whisper transcribes on the vps with its default base model, in English, and audio goes
+#      to no third party. The image leaves faster-whisper out, so after the first Deploy:
+#      `docker exec hermes hermes pm install --extra stt-whisper`, then `docker restart hermes`. It
+#      installs into the data dir, so it survives recreation; the model downloads on first use.
 #
 # Low-disk notice: the gateway asks each Profile with a home channel, once a week while the disk is
 # low, whether to delete old chat history, unless that Profile's own config.yaml sets
@@ -452,6 +457,8 @@ hermes:
           enabled: false
       security:
         allow_lazy_installs: false
+      # Step 33.
+      stt: {provider: local}
       # Step 14.
       auxiliary:
         compression: {provider: opencode-go, model: deepseek-v4.1-flash, reasoning_effort: low}
