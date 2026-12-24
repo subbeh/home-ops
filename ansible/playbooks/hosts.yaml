@@ -43,6 +43,15 @@
         update_cache: true
         cache_valid_time: 3600
 
+    # btop draws no graphs over SSH when it can't detect a UTF-8 locale. profile.d, unlike root's
+    # .bashrc block below, reaches every login user.
+    - name: Run btop with --utf-force in login shells
+      ansible.builtin.copy:
+        dest: /etc/profile.d/btop.sh
+        mode: "0644"
+        content: |
+          alias btop='btop --utf-force'
+
     # The LXC templates boot with LANG=C, which garbles UTF-8 tools over SSH. C.UTF-8 ships with
     # libc, so no locale-gen; LANG, not LC_ALL, so a user can still override one category.
     - name: Read the default locale

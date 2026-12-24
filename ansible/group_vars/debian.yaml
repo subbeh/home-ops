@@ -5,6 +5,7 @@
 core_packages:
   - acl
   - bash-completion
+  - btop
   - ca-certificates
   - curl
   - dnsutils
