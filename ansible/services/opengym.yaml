@@ -47,7 +47,7 @@ opengym:
         PORT: "3000"
 
     - name: opengym-mcp
-      image: ghcr.io/duartesantos8/opengym-mcp:1.4.7@sha256:866898bef0fef128bfbb3e469188f9bacd6e66c71e657354c322acf22ff0d7a3
+      image: ghcr.io/duartesantos8/opengym-mcp:1.4.7@sha256:a05a6991c126da2432a5e231087b1456694895382f6ffb2e6d862cae023b905a
       memory: 128m
       env:
         OPENGYM_API_URL: http://opengym-api:3000
