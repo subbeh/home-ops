@@ -17,7 +17,8 @@ karakeep:
       image: ghcr.io/karakeep-app/karakeep:0.36.0@sha256:b6edd18580d4db13093fcddc6cd1fafc9787524a265c4060352f34c91ca8c9d2
       labels:
         traefik.enable: "true"
-        traefik.http.routers.karakeep.rule: "Host(`{{ karakeep_url }}`)"
+        # Not karakeep_url: homepage reads this label, and karakeep's vars don't exist in its Deploy.
+        traefik.http.routers.karakeep.rule: "Host(`karakeep.{{ services_domain }}`)"
         traefik.http.services.karakeep.loadbalancer.server.port: "3000"
       volumes:
         - "{{ services_data_dir }}/karakeep/data:/data"
