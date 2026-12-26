@@ -299,6 +299,18 @@
 #      the agents, then Settings > Notifications > Set up notifications. Pushes go through Nous's
 #      relay, encrypted end to end. HERMES_DASHBOARD_FILES_ROOT below moves the files the app and
 #      Webapp may open from /opt/data to /vault.
+#  31. Trimmed tools and skills, every Profile (docs/services/hermes/profiles.md#trimmed-tools-and-skills):
+#      first turns cost 12k to 22k input tokens, mostly tool schemas. skills.disabled turns off the
+#      45 bundled skills no Profile had loaded, in each Profile's own config: Hermes never reads it from
+#      the managed scope. agent.disabled_toolsets drops what a Profile can do without, on every platform,
+#      cron and oneshot included: computer_use, connections, image_gen and tts everywhere; clarify,
+#      code_execution, cronjob, delegation and memory on researcher, writer and reviewer (nobody answers
+#      a clarify there, and scripts run in the terminal); browser and web on writer (it asks on the card
+#      instead), browser on reviewer; browser, web, delegation and todo on ops (step 8); browser,
+#      code_execution and delegation on health (step 21). researcher keeps its terminal: the
+#      grounded-citations skill's sources.py runs there. default's tools.tool_search.defer adds the
+#      kanban tools to Hermes's default list, so a chat looks them up with tool_search when it starts
+#      a goal (step 5).
 #  33. Voice messages (docs/services/hermes/mobile.md): hermes_config pins stt.provider local, so
 #      faster-whisper transcribes on the vps with its default base model, in English, and audio goes
 #      to no third party. The model downloads on first use and unloads after 5 idle minutes; by
@@ -513,6 +525,15 @@ hermes:
           sessions: {auto_prune: false}
           # Step 19: now.md loads as context through the vault's .hermes.md.
           terminal: {cwd: /vault}
+          # Step 31: the bundled skills no Profile loaded, and the toolsets no Profile calls.
+          skills: &hermes_skills_off
+            disabled: [claude-code, codex, computer-use, opencode, architecture-diagram, ascii-video, baoyu-infographic, claude-design, design-md, humanizer, manim-video, p5js, popular-web-designs, songwriting-and-ai-music, email-inbox-triage, himalaya, gif-search, songsee, airtable, box, document-to-action-items, docx, google-workspace, meeting-action-items, microsoft-office, notion, powerpoint, teams-meeting-pipeline, weekly-review-planning, xlsx, arxiv, competitor-news-monitor, xurl, codebase-inspection, dogfood, github, hermes-agent-skill-authoring, inspecting-hermes-desktop-dom, node-inspect-debugger, python-debugpy, requesting-code-review, simplify-code, spike, systematic-debugging, test-driven-development]
+          agent: {disabled_toolsets: [computer_use, connections, image_gen, tts]}
+          # Step 31: Hermes's default list plus the kanban tools, which a chat needs only to start a goal.
+          # shortcut: a copy of Hermes's default list, which a release can extend; recheck it at each Hermes update.
+          tools:
+            tool_search:
+              defer: [computer_use, session_search, image_generate, todo_list, process_manage, cronjob_manage, browser_vault, text_to_speech, drive_preview, gui_tour, desktop_preview, annotate_preview, manage_catalog, show_tip, desktop_project, close_terminal, set_theme, read_terminal, read_window_below, focus_pane, kanban_attach, kanban_attach_url, kanban_attachments, kanban_block, kanban_comment, kanban_complete, kanban_create, kanban_heartbeat, kanban_link, kanban_list, kanban_request_changes, kanban_request_review, kanban_schedule, kanban_show, kanban_unblock]
           mcp_servers:
             aven:
               url: http://aven-mcp:3747/mcp
@@ -535,6 +556,8 @@ hermes:
           plugins:
             enabled: [advanced-delegation, crawl4ai, langfuse, memory-wiki]
           platform_toolsets: {cli: [kanban, memory]}
+          # Step 31.
+          skills: *hermes_skills_off
       researcher:
         key_sets: [model, web, vault]
         description: >-
@@ -546,16 +569,22 @@ hermes:
           fallback_providers: [{provider: opencode-go, model: deepseek-v4.1-flash}]
           plugins:
             enabled: [advanced-delegation, crawl4ai, langfuse, memory-wiki]
+          # Step 31.
+          skills: *hermes_skills_off
+          agent: {disabled_toolsets: [clarify, code_execution, computer_use, connections, cronjob, delegation, image_gen, memory, tts]}
       writer:
         key_sets: [model, web, vault]
         description: >-
           Turns research notes into the deliverable a card asks for, in the requested format.
-          Researches only small gaps; asks on the card when a gap is load-bearing.
+          Has no web tools: asks on the card when the notes leave a gap.
         config:
           model: {default: deepseek-v4-pro}
           fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
           plugins:
             enabled: [advanced-delegation, crawl4ai, langfuse, memory-wiki]
+          # Step 31.
+          skills: *hermes_skills_off
+          agent: {disabled_toolsets: [clarify, code_execution, computer_use, connections, cronjob, delegation, image_gen, memory, tts, browser, web]}
       reviewer:
         key_sets: [model, web, vault]
         description: >-
@@ -566,8 +595,10 @@ hermes:
           fallback_providers: [{provider: opencode-go, model: glm-5.3-flash}]
           plugins:
             enabled: [advanced-delegation, crawl4ai, langfuse, memory-wiki]
-          # Step 5: the only review cap.
-          agent: {max_turns: 40}
+          # Step 31.
+          skills: *hermes_skills_off
+          # Step 5: the only review cap. Step 31: the toolsets.
+          agent: {max_turns: 40, disabled_toolsets: [clarify, code_execution, computer_use, connections, cronjob, delegation, image_gen, memory, tts, browser]}
       ops:
         key_sets: [model, semaphore, github, aven-inbox]
         config:
@@ -584,6 +615,9 @@ hermes:
           terminal: {env_passthrough: [GITHUB_ACTIONS_TOKEN]}
           # Step 24.
           tools: {tool_search: {enabled: "off"}}
+          # Step 31: browser and web on every platform, not only in the two lists above.
+          skills: *hermes_skills_off
+          agent: {disabled_toolsets: [browser, computer_use, connections, delegation, image_gen, todo, tts, web]}
       # coachlog, not vault: the file tools write only /vault/health/coach, so the records in /vault/health stay as filed.
       health:
         key_sets: [model, web, opengym, googlehealth, coachlog]
@@ -600,6 +634,9 @@ hermes:
           cron: {mirror_delivery: true}
           sessions: {auto_prune: false}
           terminal: {cwd: /vault/health}
+          # Step 31.
+          skills: *hermes_skills_off
+          agent: {disabled_toolsets: [browser, code_execution, computer_use, connections, delegation, image_gen, tts]}
           mcp_servers:
             opengym: *hermes_opengym_mcp
 
