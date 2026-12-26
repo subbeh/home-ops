@@ -21,7 +21,7 @@ metube:
 
   containers:
     # The image's own healthcheck curls the UI every 30s.
-    - image: ghcr.io/alexta69/metube:2026.12.17@sha256:a1e9f7e68fe269eaacd4d6cead981dc2c740f8fe338e1064041a61bd80f65bf8
+    - image: ghcr.io/alexta69/metube:2026.12.25@sha256:15d846d0d1f1aefc49f8b8e1f975023bd5701a1c9d3e2c45c6005f26196232df
       # Only vpn, as prowlarr: on the default network too, its traffic could leave through the Host.
       network_mode: vpn
       networks:
