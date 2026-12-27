@@ -6,6 +6,7 @@ those PRs as choices in the app. No model runs between a pick and the merge, and
 reviewed commit come from the job's pre-check, never from the answer.
 """
 
+import http.client
 import json
 import logging
 import pathlib
@@ -97,7 +98,7 @@ def merge(number, head):
             job = json.loads(request(f"{api}/runs/{run['workflow_run_id']}/jobs", token))["jobs"][0]
             if found := OUTCOME.findall(request(f"{api}/jobs/{job['id']}/logs", token)):
                 return found[-1].strip()
-        except OSError:
+        except (OSError, http.client.HTTPException):  # a cut response is no OSError
             # The run goes on without us, so an unanswered look says nothing about the merge.
             logger.warning("Can't read merge run %s", run["html_url"], exc_info=True)
     return f"No result yet, see {run['html_url']}"

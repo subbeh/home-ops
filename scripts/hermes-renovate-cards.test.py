@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # Self-test for the hermes renovate-cards plugin: which verdict a PR keeps, who may merge, and what /renovate does. Run with `just docs-test`.
+import http.client
 import importlib.util
 import json
 import pathlib
@@ -107,7 +108,7 @@ class Merge(unittest.TestCase):
     def test_reports_the_workflows_last_word_past_a_lost_look(self):
         log = ('2026-12-15T07:00:00Z   refuse() { echo "::warning::Refused: $1"; exit 0; }\n'
                "2026-12-15T07:00:01Z ##[warning]Refused: the PR changed since the review.\n")
-        answers = ['{"workflow_run_id": 5, "html_url": "https://run"}', '{"status": "in_progress"}', TimeoutError(),
+        answers = ['{"workflow_run_id": 5, "html_url": "https://run"}', '{"status": "in_progress"}', TimeoutError(), http.client.IncompleteRead(b"{"),
                    '{"status": "completed", "conclusion": "success"}', '{"jobs": [{"id": 9}]}', log]
         with (mock.patch.dict(sys.modules, HERMES), mock.patch.object(cards, "request", side_effect=answers) as request,
               mock.patch.object(cards.time, "sleep"), mock.patch.object(cards.logger, "warning")):
