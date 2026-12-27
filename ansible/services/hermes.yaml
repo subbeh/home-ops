@@ -148,8 +148,8 @@
 #      "30 6 * * *" "<prompt>" --name homelab-report --deliver inbox --failure-deliver push`
 #      (the container's TZ is local), with the prompt: "Morning homelab check. Read
 #      homelab_status, homelab_containers and homelab_tasks with limit 20. If every endpoint is up,
-#      no container has exited or keeps restarting, and no Deploy in the last 24 hours failed, reply
-#      with exactly [SILENT]. Otherwise list only what needs attention, one line each: what, since
+#      no container has exited or keeps restarting, and no Deploy or Host update in the last 24 hours
+#      failed, reply with exactly [SILENT]. Otherwise list only what needs attention, one line each: what, since
 #      when, and the likely cause. File each one that needs a change or a decision from the user with
 #      homelab_file_task and put the ref on its line. Apart from those tasks, change nothing."
 #  19. Vault notes, default Profile (docs/services/hermes/vault.md#hermess-own-notes): the vault's
@@ -318,6 +318,22 @@
 #      so after the first Deploy: `docker exec hermes hermes pm install --extra stt-whisper`, then
 #      `docker restart hermes`. It installs into /opt/data/installs, so it survives recreation, and
 #      the first start on a new image rebuilds it (docker/stage2-hook.sh in the image).
+#  34. ops cron job hosts-update (docs/services/hermes/profiles.md#monthly-host-updates): the first
+#      Saturday of each month at 10:00 it files an Inbox item, and a reply of "go" makes ops ask per
+#      Host and start the approved updates through the homelab plugin's homelab_update_host.
+#      `hermes -p ops cron create "0 10 * * 6" "<prompt>" --name hosts-update --deliver inbox
+#      --failure-deliver push`, with the prompt: "The monthly Host updates are due. Now, change nothing
+#      and call no tool: reply only that they are due, with the Hosts in homelab_update_host's order,
+#      that a reboot of a Proxmox Host also stops its LXCs for a few minutes, that updating the vps can
+#      restart you and Semaphore, and that a reply of go starts the approval cards, each denied after
+#      5 minutes without an answer. When the user later replies go, call homelab_update_host for each
+#      Host in that order, one call at a time, leaving out any Host the user names to skip. When a card
+#      is denied or times out, go on with the next Host and don't ask again. Then, without waiting for
+#      the runs, reply with one line per Host: its Semaphore link, or skipped, or the error. End by
+#      saying that the runs go one after another, and that a failed one shows in the next morning's
+#      homelab report." Then `update_job("<id>", {"schedule": {"kind": "cron", "expr":
+#      "0 10 * * 6#1", "display": "first Saturday 10:00"}})` as in step 19, with
+#      HERMES_HOME=/opt/data/profiles/ops: the CLI refuses the # that means the month's first Saturday.
 #
 # Low-disk notice: the gateway asks each Profile with a home channel, once a week while the disk is
 # low, whether to delete old chat history, unless that Profile's own config.yaml sets

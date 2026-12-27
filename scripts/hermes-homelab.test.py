@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Self-test for the hermes homelab plugin's response parsing, secret mask, Deploy and fix gates and task filing. Run with `just docs-test`.
+# Self-test for the hermes homelab plugin's response parsing, secret mask, Deploy, fix and update gates and task filing. Run with `just docs-test`.
 import importlib.util
 import json
 import pathlib
@@ -330,6 +330,58 @@ class Fix(unittest.TestCase):
         for ref in ("HO-LOW1", "CA-WORK1"):
             self.assertIn("not an open high-priority task", self.fix(ref=ref)["error"])
         self.assertEqual(len(self.runs), 1)
+
+
+class UpdateHost(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        config = pathlib.Path(tmp.name, "config")
+        config.write_text("Host vps\n  HostName a\nHost pve-nas\n  HostName b\nHost nas-svc\n  HostName c\nHost *\n  User ops\n")
+        self.templates = [{"id": 1, "name": "services", "task_params": {"allow_override_limit": True}},
+                          {"id": 4, "name": "hosts-update", "task_params": {"allow_override_limit": True}}]
+        self.runs = []
+
+        def semaphore(path, body=None):
+            if path == "/templates":
+                return self.templates
+            self.runs.append((path, body))
+            return {"id": 9, "status": "waiting"}
+
+        for patch in (mock.patch.object(homelab, "SSH_CONFIG", config), mock.patch.object(homelab, "_semaphore", semaphore)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_each_host_asks_with_a_fresh_rule_key(self):
+        first, second = (homelab.gate("homelab_update_host", {"host": "nas-svc"}) for _ in range(2))
+        self.assertEqual(first["action"], "approve")
+        self.assertIn(" nas-svc,", first["message"])
+        self.assertNotEqual(first["rule_key"], second["rule_key"])
+
+    def test_runs_the_template_for_that_host_only(self):
+        out = json.loads(homelab.update_host({"host": "nas-svc"}))
+        (path, body), = self.runs
+        self.assertEqual((path, body["template_id"], body["params"]), ("/tasks", 4, {"limit": ["nas-svc"]}))
+        self.assertIn("t=9", out["url"])
+
+    def test_no_run_when_semaphore_would_drop_the_limit(self):
+        for params in ({"allow_override_limit": False}, None):
+            self.templates[1]["task_params"] = params
+            self.assertIn("Limit isn't ticked", json.loads(homelab.update_host({"host": "nas-svc"}))["error"])
+        self.templates.pop()
+        self.assertIn("template is missing", json.loads(homelab.update_host({"host": "nas-svc"}))["error"])
+        self.assertEqual(self.runs, [])
+
+    def test_anything_but_one_known_host_is_refused(self):
+        for host in ("all", "*", "debian", "opnsense", "vps,nas-svc", ["vps"], None):
+            self.assertEqual(homelab.gate("homelab_update_host", {"host": host})["action"], "block", host)
+            self.assertIn("error", json.loads(homelab.update_host({"host": host})), host)
+        homelab.SSH_CONFIG.unlink()
+        self.assertEqual(homelab.gate("homelab_update_host", {"host": "vps"})["action"], "block")
+        self.assertEqual(self.runs, [])
+
+    def test_vps_goes_last(self):
+        self.assertEqual(homelab.update_hosts(), ["nas-svc", "pve-nas", "vps"])
 
 
 class Look(unittest.TestCase):

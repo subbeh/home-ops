@@ -81,10 +81,10 @@ It needs the GitHub secret `RENOVATE_MERGE_TOKEN`, a fine-grained token for this
 
 ## Semaphore
 
-Semaphore runs the services playbook for Auto-deploys, the hosts-update playbook when you start it by hand ([runbooks/deploy.md](runbooks/deploy.md#host-updates)), and the host-fix playbook when you approve a live fix by Hermes's ops Profile ([services/hermes/safety.md](services/hermes/safety.md#the-fix-tool)), at `https://semaphore.vps.sbbh.cloud`.
+Semaphore runs the services playbook for Auto-deploys, the hosts-update playbook when you start it by hand ([runbooks/deploy.md](runbooks/deploy.md#host-updates)) or approve a Host in ops' monthly round ([services/hermes/profiles.md](services/hermes/profiles.md#monthly-host-updates)), and the host-fix playbook when you approve a live fix by Hermes's ops Profile ([services/hermes/safety.md](services/hermes/safety.md#the-fix-tool)), at `https://semaphore.vps.sbbh.cloud`.
 
 - It's never Auto-deployed itself: recreating its container would kill the running task. Deploy it by hand with `--tags semaphore`. Its Renovate PRs never automerge.
-- It runs one task at a time, so concurrent Auto-deploys queue, also behind a live fix.
+- It runs one task at a time, so concurrent Auto-deploys queue, also behind a live fix or a Host update.
 - The image has no `bws`, so a pre-task installs the pinned musl build into `/opt/data/semaphore/bin`.
 - Tasks don't inherit the container's env. `BWS_ACCESS_TOKEN` (Bitwarden `SEMAPHORE_BWS_ACCESS_TOKEN`, from a dedicated machine account) is forwarded to them, and `ANSIBLE_CONFIG` is set for them, both on the container, so the variable group stays empty.
 - The one-time UI setup (key, repo, inventory, variable group, template, API token, the `hermes-ops` Task Runner user) is at the top of `ansible/services/semaphore.yaml`.

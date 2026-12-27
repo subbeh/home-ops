@@ -19,6 +19,8 @@
 #      (User > Tokens) for hermes's ops Profile: add it to .bws.yaml as HERMES_OPS_SEMAPHORE_TOKEN.
 #   8. Template "hosts-update": playbook ansible/playbooks/hosts-update.yaml, the same inventory,
 #      repository and variable group, and under Ansible prompts tick "Limit". No schedule.
+#      hermes's homelab_update_host starts it by name, and refuses while Limit isn't ticked, since
+#      Semaphore then drops the limit and updates every Host.
 #      playbooks/hosts.yaml authorizes the key from 1 on every Debian Host: its public half goes
 #      in .bws.yaml as SEMAPHORE_SSH_PUBLIC_KEY.
 #   9. Template "host-fix", for hermes's homelab_fix: playbook ansible/playbooks/host-fix.yaml, the

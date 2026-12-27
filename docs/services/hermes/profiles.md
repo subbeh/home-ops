@@ -69,21 +69,22 @@ default's plan-day skill plans the day's training, but only health can read the 
 
 ### The homelab plugin
 
-Tools that let ops answer "what's down?" or "how did the last Deploy go?" from the homelab itself, and start a Deploy or fix a live Host once the user approves it. The plugin is in the repo at [`ansible/services/data/hermes/homelab/`](../../../ansible/services/data/hermes/homelab/), and each Deploy of hermes copies it into ops' own `plugins/` dir, so no other Profile can load it. ops' `plugins.enabled` turns it on (step 9 of the `hermes.yaml` header).
+Tools that let ops answer "what's down?" or "how did the last Deploy go?" from the homelab itself, and start a Deploy, fix a live Host or update its packages once the user approves it. The plugin is in the repo at [`ansible/services/data/hermes/homelab/`](../../../ansible/services/data/hermes/homelab/), and each Deploy of hermes copies it into ops' own `plugins/` dir, so no other Profile can load it. ops' `plugins.enabled` turns it on (step 9 of the `hermes.yaml` header).
 
 | Tool | Reads |
 |---|---|
 | `homelab_status` | Gatus: each endpoint up or down, recent results, the last failure's errors |
-| `homelab_tasks`, `homelab_task_output` | Semaphore: recent tasks (each one a Deploy) and a task's Ansible output |
+| `homelab_tasks`, `homelab_task_output` | Semaphore: recent tasks (each one a Deploy, live fix or Host update) and a task's Ansible output |
 | `homelab_containers`, `homelab_container_logs` | Docker, through the [socket proxy](safety.md#the-docker-socket-proxy): the container list and a container's logs |
 | `homelab_look` | Runs one read-only command on a Debian Host over SSH, as the `ops` user, with no approval ([safety.md](safety.md#the-look-tool)) |
 | `homelab_deploy` | Starts the Semaphore `services` template for one Service, after approval in the app ([safety.md](safety.md#the-deploy-tool)), and returns the task id and its Semaphore link; ops follows it with `homelab_tasks` and may leave the link out of its reply |
 | `homelab_fix` | Runs one command on a live Host, or one OPNsense API call, after approval in the app ([safety.md](safety.md#the-fix-tool)), through the Semaphore `host-fix` template, and returns its output. Files a high-priority `home-ops` task first, unless the command only looks. Its description lists each Host's Services, so ops can also say what runs where |
+| `homelab_update_host` | Starts the Semaphore `hosts-update` template for one Debian Host, after approval in the app ([safety.md](safety.md#the-update-tool)), and returns its Semaphore link without waiting for the run ([Monthly Host updates](#monthly-host-updates)) |
 | `homelab_file_task` | Files one problem in the `home-ops` inbox in aven, or returns the tasks that may already cover it ([Filing tasks](#filing-tasks)) |
 
 `homelab_container_logs`, `homelab_task_output`, `homelab_look` and `homelab_fix` return raw output, which goes to ops' model provider, so the plugin masks what looks like a secret first. Hermes's own redactor takes vendor tokens, passwords, bearer tokens and logins in URLs, whatever `security.redact_secrets` says; the plugin adds short `token=`, `key=`, `secret=`, `password=` and `passphrase=` values, also as JSON fields, `token:` and `passphrase:` values that contain a digit, and runs of 32 or more hex or base64 characters. Short container IDs and `sha256:` digests stay readable; a full container ID or commit hash doesn't. It stops accidental leaks only: a secret without such a shape, such as a short `key: value` line or a `token:` value of only letters, gets through, and ops' terminal can still read raw logs through the socket proxy.
 
-The plugin reads `HERMES_OPS_SEMAPHORE_TOKEN` and `HERMES_OPS_AVEN_TOKEN` from ops' `.env` on each call ([keys.md](keys.md)), so neither token reaches the terminal or the model. Gatus, Semaphore and aven are reached over the services network, without a login for Gatus. `scripts/hermes-homelab.test.py` (`just docs-test`) checks the response parsing, the secret mask, the Deploy and fix gates and task filing; `hermes plugins doctor ansible/services/data/hermes/homelab --ci` checks that it loads.
+The plugin reads `HERMES_OPS_SEMAPHORE_TOKEN` and `HERMES_OPS_AVEN_TOKEN` from ops' `.env` on each call ([keys.md](keys.md)), so neither token reaches the terminal or the model. Gatus, Semaphore and aven are reached over the services network, without a login for Gatus. `scripts/hermes-homelab.test.py` (`just docs-test`) checks the response parsing, the secret mask, the Deploy, fix and update gates and task filing; `hermes plugins doctor ansible/services/data/hermes/homelab --ci` checks that it loads.
 
 #### Filing tasks
 
@@ -108,8 +109,9 @@ A cron job runs a prompt on a schedule, each run in a fresh session, and posts t
 |---|---|---|---|
 | `actions-failures` | `ops` | every 15 min | Files one diagnosis in ops' app Inbox per GitHub Actions run of home-ops that failed since the last check, and files a task when the fix needs you |
 | `homelab-incidents` | `ops` | every 15 min | Files one diagnosis in ops' Inbox per incident: a Gatus endpoint newly down, read against its container's logs and recent Deploys. Files a task when the endpoint is still down after the diagnosis and the fix needs you |
-| `homelab-report` | `ops` | daily 06:30 | Posts what needs attention in the homelab to ops' Inbox: endpoints down, containers exited or restarting, failed Deploys. Files a task for each one that needs you. Posts nothing when all is well |
+| `homelab-report` | `ops` | daily 06:30 | Posts what needs attention in the homelab to ops' Inbox: endpoints down, containers exited or restarting, failed Deploys and Host updates. Files a task for each one that needs you. Posts nothing when all is well |
 | `renovate-reviews` | `ops` | daily 07:00 | Files a review in ops' Inbox per batch of Renovate PRs that wait for your merge: safe, or the breaking changes and the repo edits they need, quoting the release notes. `/renovate` in the app merges them ([safety.md](safety.md#merging-from-the-app)). Posts nothing when no PR is new |
+| `hosts-update` | `ops` | first Saturday of the month, 10:00 | Says in ops' Inbox that the monthly Host updates are due. Changes nothing until you reply ([Monthly Host updates](#monthly-host-updates)) |
 | `quota-alerts` | `default` | every 15 min | Posts a notice for a Kanban card stuck on the usage limit, a goal's third or later review round, or a spend spike, as a push. No model call ([kanban.md](kanban.md#quota-alerts)) |
 | `morning-brief` | `default` | daily 06:30 | Posts the weather, the last day's headlines on the USER.md topics, with new releases of the assigned Services as the self-hosting topic, today's aven tasks, the user's open GitHub PRs and issue updates, blocked and stuck Kanban cards, and OpenCode Go usage to the Inbox, through the `morning-brief` skill ([README.md](README.md#planning-and-focus-skills)) |
 | `plan-day` | `default` | daily 06:45 | Starts the [plan-day skill](README.md#planning-and-focus-skills) in the Inbox, with health's [recovery read](#training-in-plan-day) |
@@ -146,6 +148,19 @@ Cron scripts get a scrubbed env, so `GITHUB_ACTIONS_TOKEN` (the `github` Key set
 **Memory between runs**: each cron run is a fresh session, and what carries over goes through the vault's [ledger](vault.md#hermess-own-notes) and aven. Hermes's own options for it stay off. `--continuity` would show `morning-brief` its previous post, but the ledger already stops repeated stories, over weeks rather than one day. `context_from` would hand `wrap-up` only `plan-day`'s opening question, since the picks come in the replies; `wrap-up` finds them in aven as tasks due today.
 
 `vault-nightly` and `vault-weekly` run after wrap-up and outside DeepSeek's peak hours, which bill double. Each job's `enabled_toolsets` is only `file` and `session_search`: nobody is there to answer an approval at 00:15. Both have `--workdir /vault` and `--deliver local`, so their answer stays in `hermes cron runs` and only a failure is delivered, as a push. The nightly pass browses the 10 newest sessions, more than any day so far has had.
+
+### Monthly Host updates
+
+The `hosts-update` job keeps the Debian Hosts' packages current, with your approval per Host. OPNsense isn't part of it.
+
+1. On the first Saturday of the month at 10:00, ops files an Inbox item that lists the Hosts. No reply means no updates until the next month.
+2. Reply `go`, or name Hosts to leave out. ops then shows one approval card per Host. A Deny, or 5 minutes without an answer, skips that Host.
+3. Each approved Host's run of the [hosts-update playbook](../../runbooks/deploy.md#host-updates) queues in Semaphore, which runs one at a time. LXCs go before the Proxmox Hosts, whose reboot stops them, and the vps goes last, because its update can restart Semaphore and Hermes.
+4. Right after the last card, ops posts a summary: per Host its Semaphore link, or that it was skipped.
+
+- **Outcomes**: the summary comes before the runs end, so it holds none. A failed run shows up in the next morning's `homelab-report`, and Gatus alerts when an update breaks a Service. Confusing part: a vps run can end red although the update went through, when it upgrades Docker and so restarts Semaphore ([deploy.md](../../runbooks/deploy.md#host-updates)).
+- **Why a reply first**: Hermes denies every approval in a cron run ([safety.md](safety.md#manual-approvals)). A reply turns the run's session into a normal chat, where the cards work.
+- **Schedule**: `hermes cron create` and `cron edit` refuse the `#` in `6#1`, the cron syntax for a month's first Saturday, so step 34 in [`hermes.yaml`](../../../ansible/services/hermes.yaml)'s header sets it in Python. Editing the schedule any other way loses it.
 
 ## What Profiles share, and what they don't
 

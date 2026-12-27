@@ -1,5 +1,5 @@
-"""Homelab tools for the ops Profile: read-only ones, a gated Deploy, gated live fixes and filing aven
-inbox tasks; see docs/services/hermes/profiles.md.
+"""Homelab tools for the ops Profile: read-only ones, a gated Deploy, gated live fixes and Host updates, and
+filing aven inbox tasks; see docs/services/hermes/profiles.md.
 
 The Deploy copies this dir into the ops Profile's own plugins dir, so no other Profile can load it.
 Tokens are read here, per call, so they never reach the terminal or the model's context.
@@ -23,6 +23,8 @@ SEMAPHORE_TEMPLATE_ID = 1
 SEMAPHORE_HISTORY = "https://semaphore.vps.sbbh.cloud/project/1/history?t="
 # Runs playbooks/host-fix.yaml (setup at the top of services/semaphore.yaml).
 SEMAPHORE_FIX_TEMPLATE = "host-fix"
+# Runs playbooks/hosts-update.yaml, with "Limit" ticked under Ansible prompts.
+SEMAPHORE_UPDATE_TEMPLATE = "hosts-update"
 # Seconds homelab_fix waits for its run, well under Hermes's 420-second limit on a tool call.
 FIX_WAIT = 120
 FIX_POLL = 3
@@ -280,14 +282,20 @@ def fix_card(params):
 
 
 def gate(tool_name, args, **kwargs):
-    """pre_tool_call hook: refuse a non-deployable Service or a fix the card can't show outright, else
-    ask in the app. Hermes blocks the call on Deny, timeout or any error in the approval."""
+    """pre_tool_call hook: refuse a non-deployable Service, a fix the card can't show or an unknown Host
+    outright, else ask in the app. Hermes blocks the call on Deny, timeout or any error in the approval."""
     if tool_name == "homelab_fix":
         try:
             card = fix_card(args or {})
         except Exception as e:  # blocked here, whatever Hermes does with a hook that raises
             return {"action": "block", "message": f"Not run: {e}"}
         return {"action": "approve", "message": card, "rule_key": f"homelab_fix:{uuid.uuid4().hex}"}
+    if tool_name == "homelab_update_host":
+        host = (args or {}).get("host")
+        if host not in update_hosts():
+            return {"action": "block", "message": f"Not run: host must be one of {update_hosts()}"}
+        return {"action": "approve", "message": f"Upgrade every package on {host}, and reboot it if that's needed",
+                "rule_key": f"homelab_update_host:{uuid.uuid4().hex}"}
     if tool_name != "homelab_deploy":
         return None
     service = (args or {}).get("service")
@@ -408,6 +416,29 @@ def look_hosts():
         return []
 
 
+def update_hosts():
+    """The Debian Hosts in hosts-update.yaml's own order: LXCs before the Proxmox Host whose reboot stops them,
+    and the vps, which runs Semaphore and Hermes, last."""
+    return look_hosts()[::-1]
+
+
+@_tool
+def update_host(params):
+    # Runs only after approval; checked again in case the hook isn't registered.
+    host = params.get("host")
+    if host not in update_hosts():
+        raise ValueError(f"host must be one of {update_hosts()}")
+    template = next((t for t in _semaphore("/templates") if t["name"] == SEMAPHORE_UPDATE_TEMPLATE), None)
+    # Without that prompt Semaphore drops the limit and updates every Host on this one approval.
+    if not template or not (template.get("task_params") or {}).get("allow_override_limit"):
+        raise RuntimeError(f"Semaphore's {SEMAPHORE_UPDATE_TEMPLATE} template is missing, or Limit isn't ticked under "
+                           "its Ansible prompts: ask the user to fix that")
+    task = _semaphore("/tasks", {"template_id": template["id"], "message": f"Update {host} by ops",
+                                 "params": {"limit": [host]}})
+    return {"task_id": task.get("id"), "status": task.get("status"), "host": host,
+            "url": f"{SEMAPHORE_HISTORY}{task.get('id')}"}
+
+
 @_tool
 def look(params):
     # No approval: the Host's sudo list keeps the ops login to reads (safety.md#the-look-tool).
@@ -504,8 +535,8 @@ TOOLS = [
         "Gatus health checks for every homelab Service: up or down now, recent results, and the last "
         "failure's errors and failed conditions. Down endpoints come first.")),
     (tasks, _schema("homelab_tasks",
-        "Recent Semaphore tasks, newest first. Each is one Deploy (Auto-deploy or by hand): status, the "
-        "Services it ran for (tags), message and commit.",
+        "Recent Semaphore tasks, newest first. Each is one Deploy (Auto-deploy or by hand), live fix or Host "
+        "update: status, the Services a Deploy ran for (tags), message and commit.",
         {"limit": {"type": "integer", "description": "How many tasks, default 10, max 50"}})),
     (task_output, _schema("homelab_task_output",
         "The Ansible output of one Semaphore task, its last lines. Use after homelab_tasks to see why a "
@@ -561,6 +592,13 @@ TOOLS = [
          "ref": {"type": "string", "description": "For a later command of the same fix: the ref an earlier call returned "
                                                   "in filed, so both land on one task"}},
         ["host", "command"])),
+    (update_host, _schema("homelab_update_host",
+        "Upgrade every package on one Debian Host and reboot it if that's needed, by starting the Semaphore "
+        "hosts-update template for it. The user approves each call in the app, so call it once per Host, one call "
+        "at a time, and never again for a Host the user denied. Returns once the task is queued, with its url: "
+        "Semaphore runs one task at a time, so don't wait for it. Only when the user asked to update Hosts.",
+        {"host": {"type": "string"}},
+        ["host"])),
     (file_task, _schema("homelab_file_task",
         "File one homelab problem as a task in the user's home-ops inbox, for the user to triage. Only for a "
         "problem that needs a change or a decision from the user, never for an outage that recovers by "
@@ -584,5 +622,8 @@ def register(ctx):
     for handler, schema in TOOLS:
         if handler is fix:
             schema = {**schema, "description": schema["description"] + host_services()}
+        if handler is update_host:
+            schema = {**schema, "description": f"{schema['description']} For several Hosts, keep this order: "
+                                               f"{', '.join(update_hosts())}."}
         ctx.register_tool(name=schema["name"], toolset="homelab", schema=schema, handler=handler)
     ctx.register_hook("pre_tool_call", gate)

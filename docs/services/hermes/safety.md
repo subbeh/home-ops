@@ -123,6 +123,14 @@ What a fix can break on its way:
 
 A run is stopped after 30 minutes. Until then it holds Semaphore's one slot, so Auto-deploys wait.
 
+## The update tool
+
+The `ops` Profile's `homelab_update_host` upgrades one Debian Host's packages and reboots it if that's needed, through Semaphore's `hosts-update` template ([profiles.md](profiles.md#monthly-host-updates)).
+
+- **Approval**: the same gate as the Deploy tool, so a Deny, a timeout, an error or a cron run starts nothing, and each call has its own `rule_key`: one approval covers one Host, once.
+- **Targets**: one Debian Host, from the list the hermes Deploy writes for [the look tool](#the-look-tool). Anything else, such as `all` or two Hosts, is refused before any prompt, and a missing list refuses everything.
+- **One approval can't reach every Host**: Semaphore silently drops a task's limit when "Limit" isn't ticked under the template's Ansible prompts, and would then update every Host. So the tool reads the template first and refuses to start without it.
+
 ## Merging from the app
 
 The daily `renovate-reviews` job ([profiles.md](profiles.md#cron-jobs)) files its review in ops' Inbox in [Hermes Mobile](mobile.md), with a push. To merge, type `/renovate` in an ops chat in the app: it offers each reviewed PR, marked ✅ or ⚠️, then shows the one you pick with ops' verdict and asks **Merge #n**, **Skip #n** or **Cancel**. The buttons name the PR, because running `/renovate` again can offer a different PR in the same place. Merge starts the [`merge-renovate.yaml`](../../../.github/workflows/merge-renovate.yaml) workflow, which checks the PR itself, merges it and so starts its Auto-deploy ([automation.md](../../automation.md#merge-from-the-app-githubworkflowsmerge-renovateyaml)). The [renovate-cards plugin](../../../ansible/services/data/hermes/renovate-cards/), in ops only, does both halves: it keeps each PR's verdict from the job's answer, and it runs `/renovate`.

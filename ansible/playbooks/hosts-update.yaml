@@ -1,7 +1,8 @@
 ---
-# Upgrades every package on the Hosts and reboots those that need it. Runs by hand, from
-# Semaphore's "hosts-update" template (setup at the top of services/semaphore.yaml) or the laptop
-# with `--check --diff` first; never scheduled or Auto-deployed. Gatus alerts when an update breaks
+# Upgrades every package on the Hosts and reboots those that need it. Runs from Semaphore's
+# "hosts-update" template (setup at the top of services/semaphore.yaml), by hand or by hermes's
+# homelab_update_host once the user approved that Host, or from the laptop with `--check --diff`
+# first; never scheduled or Auto-deployed. Gatus alerts when an update breaks
 # a Service.
 # shortcut: Debian family only, add a play per OS family when a Host of another one needs updates.
 - name: Update Debian Hosts
