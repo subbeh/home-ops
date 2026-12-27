@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Self-test for worktree-setup.sh against a throwaway repo; run with `just docs-test`.
 set -euo pipefail
+# A git hook exports GIT_DIR and the like, which would point the throwaway repo's commands at the real one.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
 
 setup=$(cd "$(dirname "$0")" && pwd)/worktree-setup.sh
 tmp=$(mktemp -d)

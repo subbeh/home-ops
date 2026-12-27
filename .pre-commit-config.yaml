@@ -23,6 +23,15 @@ repos:
         files: ^ansible/
         stages: [pre-commit]
 
+      # Commits go straight to main, past the PR check. Also the files the tests read.
+      - id: docs-test
+        name: Run the self-tests
+        entry: just docs-test
+        language: system
+        pass_filenames: false
+        files: ^(ansible/(inventory\.yml|group_vars/all/services\.yaml|services/|playbooks/filter_plugins/)|scripts/|\.justfile$)
+        stages: [pre-commit]
+
       # Formats as nvim does on save (.yamlfmt.yaml); on a change the commit aborts so you can re-stage.
       - id: yamlfmt
         name: Format YAML

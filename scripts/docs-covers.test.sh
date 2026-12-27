@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Self-test for docs-covers.sh against a throwaway repo; run with `just docs-test`.
 set -euo pipefail
+# A git hook exports GIT_DIR and the like, which would point the throwaway repo's commands at the real one.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
 
 check=$(cd "$(dirname "$0")" && pwd)/docs-covers.sh
 repo=$(mktemp -d)
