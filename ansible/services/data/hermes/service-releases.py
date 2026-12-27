@@ -7,15 +7,12 @@ GITHUB_ACTIONS_TOKEN. It always exits 0 and says when GitHub can't be read, so t
 weekly-releases.py imports its functions for the weekly rundown.
 """
 
-import json
 import re
 import textwrap
-import urllib.request
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
-API = "https://api.github.com/graphql"
-DATA = Path(__file__).resolve().parent.parent
+import profile_io
+
 REPO = ("subbeh", "home-ops")
 # Images whose path isn't their app's GitHub repo; None when the app has no releases on GitHub.
 UPSTREAM = {
@@ -37,16 +34,6 @@ FILES = (
 RELEASES = "releases(first: 20, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { tagName url isDraft isPrerelease publishedAt description } }"
 # Long notes would fill the brief's context; the link has the rest.
 NOTES_MAX = 4000
-
-
-def fetch(token, query):
-    req = urllib.request.Request(API, data=json.dumps({"query": query}).encode(), headers={"Authorization": f"Bearer {token}", "User-Agent": "hermes-service-releases"})
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        body = json.load(resp)
-    # A repo that doesn't exist, or whose org refuses the token, comes back null; report() names it.
-    if not body.get("data"):
-        raise RuntimeError(body["errors"][0].get("message"))
-    return body["data"]
 
 
 def flow_lists(key, text):
@@ -116,18 +103,14 @@ def report(services, data, since, when="since yesterday", notes_max=NOTES_MAX):
     return out
 
 
-def read_token():
-    env = dict(l.strip().split("=", 1) for l in (DATA / ".env").read_text().splitlines() if "=" in l and l[0] != "#")
-    return env["GITHUB_ACTIONS_TOKEN"].strip('"')
-
-
 def main():
     try:
-        token = read_token()
-        services = upstreams(fetch(token, FILES)["repository"])
+        repo, _ = profile_io.graphql(FILES)
+        services = upstreams(repo["repository"])
         # An hour over the day, so a brief that starts late misses nothing; the skill's ledger stops repeats.
         since = (datetime.now(timezone.utc) - timedelta(hours=25)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        data = fetch(token, releases_query([r for r, _ in services.values() if r]))
+        # A repo that doesn't exist, or whose org refuses the token, comes back null; report() names it.
+        data, _ = profile_io.graphql(releases_query([r for r, _ in services.values() if r]))
         print("\n".join(report(services, data, since)))
     except Exception as e:  # any failure, a bad token included: the brief posts without releases
         print(f"GitHub unavailable: your Services' releases couldn't be read ({type(e).__name__}).")

@@ -25,15 +25,15 @@ class Main(unittest.TestCase):
     def run_main(self, published):
         node = {"tagName": "v2", "url": "https://x/v2", "isDraft": False, "isPrerelease": False, "publishedAt": published, "description": "Adds X"}
 
-        def fetch(_, query):
+        def graphql(query):
             if query == wr.releases.FILES:
-                return {"repository": None}
-            return {f"r{i}": {"releases": {"nodes": [node]}} for i in range(1 + len(wr.EXTRA))}
+                return {"repository": None}, []
+            return {f"r{i}": {"releases": {"nodes": [node]}} for i in range(1 + len(wr.EXTRA))}, []
 
         out = io.StringIO()
-        with mock.patch.object(wr.releases, "read_token", return_value="t"), mock.patch.object(wr.releases, "fetch", fetch), \
+        with mock.patch.object(wr.profile_io, "graphql", graphql), \
                 mock.patch.object(wr.releases, "upstreams", return_value={"app": ("me/app", "")}), \
-                mock.patch.object(wr.alerts, "post") as post, contextlib.redirect_stdout(out):
+                mock.patch.object(wr.profile_io, "push") as post, contextlib.redirect_stdout(out):
             wr.main()
         return out.getvalue(), post
 

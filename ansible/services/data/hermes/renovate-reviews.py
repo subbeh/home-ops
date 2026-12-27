@@ -7,13 +7,11 @@ Hermes post the error. It also keeps which reviewed PRs the renovate-cards plugi
 """
 
 import base64
-import importlib
 import json
 import re
 from pathlib import Path
 
-# Lives next to this script; its name isn't importable with an import statement.
-failures = importlib.import_module("actions-failures")
+import profile_io
 
 # Renovate's own line in the PR body, so .renovate/autoMerge.json5's rules aren't repeated here.
 MANUAL = "🚦 **Automerge**: Disabled"
@@ -33,7 +31,7 @@ def versions(body):
 
 
 def manual_prs():
-    prs = json.loads(failures.get("/pulls?state=open&per_page=100"))
+    prs = json.loads(profile_io.github("/pulls?state=open&per_page=100"))
     # Anyone can open a PR on a public repo; only the app itself has this login.
     return [p for p in prs if p["user"]["login"] == "renovate[bot]" and MANUAL in (p["body"] or "")]
 
@@ -47,12 +45,12 @@ def notes(body):
 def report(pr):
     """Prints the PR; true when the merge workflow takes it."""
     print(f"# PR {pr['number']}: {pr['title']}\n{pr['html_url']}\n\n{notes(pr['body'])}\n")
-    files = json.loads(failures.get(f"/pulls/{pr['number']}/files?per_page=100"))
+    files = json.loads(profile_io.github(f"/pulls/{pr['number']}/files?per_page=100"))
     for file in files:
         path = file["filename"]
         print(f"## Diff of {path}\n{file.get('patch', '(no diff)')}\n")
         if path.startswith("ansible/services/"):
-            text = base64.b64decode(json.loads(failures.get(f"/contents/{path}?ref=main"))["content"]).decode()
+            text = base64.b64decode(json.loads(profile_io.github(f"/contents/{path}?ref=main"))["content"]).decode()
             print(f"## {path} on main\n{text}\n")
     return all(MERGEABLE.fullmatch(file["filename"]) for file in files)
 

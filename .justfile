@@ -58,6 +58,7 @@ docs-test:
     python3 -I {{ justfile_directory() }}/scripts/hermes-homelab.test.py
     python3 -I {{ justfile_directory() }}/scripts/hermes-googlehealth.test.py
     python3 -I {{ justfile_directory() }}/scripts/hermes-crawl4ai.test.py
+    python3 -I {{ justfile_directory() }}/scripts/hermes-profile-io.test.py
     python3 -I {{ justfile_directory() }}/scripts/hermes-homelab-incidents.test.py
     python3 -I {{ justfile_directory() }}/scripts/hermes-quota-alerts.test.py
     python3 -I {{ justfile_directory() }}/scripts/hermes-go-usage.test.py

@@ -6,44 +6,26 @@ enters a third or later review round, or spend passes SPEND_LIMIT in an hour. It
 limit has hit every model. Empty stdout keeps the job silent; a crash makes Hermes post the error.
 """
 
-import base64
 import json
 import re
 import sqlite3
-import subprocess
-import sys
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from itertools import takewhile
 from pathlib import Path
+
+import profile_io
 
 STUCK_RUNS = 3
 REVIEW_ROUNDS = 3
 SPEND_LIMIT = 3.0  # dollars per hour, as Langfuse prices it; normal hours stay under $2
 # Notices sent so far, next to this script; survives a Deploy like the rest of the data dir.
 SEEN = Path(__file__).with_suffix(".seen.json")
-DATA = Path(__file__).resolve().parent.parent
-
-
-def post(text):
-    r = subprocess.run(["hermes", "send", "-t", "push", text], capture_output=True, text=True, timeout=60)
-    if r.returncode:
-        sys.exit(f"hermes send to push failed: {r.stderr or r.stdout}")
-
-
-def profile_model(profile):
-    home = DATA if profile == "default" else DATA / "profiles" / profile
-    # A regex, so a stuck-card notice can't fail on what the job's Python has installed.
-    m = re.search(r'^model:\s*(?:#.*\s*)*(?:default:\s*)?"?([\w./-]+)', (home / "config.yaml").read_text(), re.M)
-    return m.group(1) if m else "unknown model"
 
 
 def reset_time(card):
-    log = DATA / "kanban" / "logs" / f"{card}.log"
+    log = profile_io.HOME / "kanban" / "logs" / f"{card}.log"
     found = re.findall(r"Limit resets at [^\n]*", log.read_text(errors="replace")) if log.exists() else []
     return found[-1] if found else "Reset time unknown."
 
@@ -66,7 +48,7 @@ def stuck_cards(db):
 
 def stuck_notice(c):
     secs = int(time.time()) - c["since"]
-    model = c["model"] or profile_model(c["profile"])
+    model = c["model"] or profile_io.profile_model(c["profile"])
     return (
         f'⚠ Card {c["id"]} "{c["title"]}" has hit the usage limit on its last {c["runs"]} runs and is stuck, '
         f"holding a Kanban slot ({c['profile']}, {model}, {secs // 3600}h {secs % 3600 // 60}m so far). "
@@ -81,7 +63,7 @@ def check_stuck(db, seen):
     seen["cards"] = [c for c in seen["cards"] if c in ids]  # one that ran normally starts a new spell
     for card in stuck:
         if card["id"] not in seen["cards"]:
-            post(stuck_notice(card))
+            profile_io.push(stuck_notice(card))
             seen["cards"].append(card["id"])
 
 
@@ -101,30 +83,15 @@ def review_rounds(db):
 def check_rounds(db, seen):
     for chat, rounds, title in review_rounds(db):
         if rounds > seen["rounds"].get(chat, 0):
-            post(
+            profile_io.push(
                 f"⚠ The goal of card '{title}' is on review round {rounds}. Each round reruns the costliest model over everything "
                 "written so far. To stop it: `hermes kanban block <card> <why>`.",
             )
             seen["rounds"][chat] = rounds
 
 
-def langfuse_keys():
-    return dict(l.strip().split("=", 1) for l in (DATA / ".env").read_text().splitlines() if "=" in l and l[0] != "#")
-
-
-def langfuse(path, params, keys):
-    token = f"{keys['HERMES_LANGFUSE_PUBLIC_KEY'].strip(chr(34))}:{keys['HERMES_LANGFUSE_SECRET_KEY'].strip(chr(34))}"
-    req = urllib.request.Request(
-        f"https://cloud.langfuse.com/api/public/{path}?{urllib.parse.urlencode(params)}",
-        headers={"Authorization": "Basic " + base64.b64encode(token.encode()).decode()},
-    )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.load(resp)
-
-
 def hourly_spend():
     """Dollars per model over the last hour, or None when Langfuse is unreachable."""
-    keys = langfuse_keys()  # outside the try: a missing .env isn't Langfuse being down
     now = datetime.now(timezone.utc)
     params = {
         "type": "GENERATION",
@@ -134,10 +101,8 @@ def hourly_spend():
         "limit": 1000,  # far above an hour's generations; one worker runs at a time
     }
     try:
-        observations = langfuse("v2/observations", params, keys)["data"]
-    except OSError as e:
-        if isinstance(e, urllib.error.HTTPError) and e.code < 500:
-            raise  # a bad or expired key: fail the job, so Hermes posts the error
+        observations = profile_io.langfuse("v2/observations", params)["data"]
+    except profile_io.Unavailable:
         return None
     return go_spend(observations)
 
@@ -160,13 +125,13 @@ def check_spend(seen):
         seen["spend"] = False  # re-arms for the next spike
     elif not seen["spend"]:
         top = ", ".join(f"{model} ${cost:.2f}" for model, cost in spend.most_common(3))
-        post(f"⚠ Hermes spent ${total:.2f} in the last hour (limit ${SPEND_LIMIT:.0f}): {top}.")
+        profile_io.push(f"⚠ Hermes spent ${total:.2f} in the last hour (limit ${SPEND_LIMIT:.0f}): {top}.")
         seen["spend"] = True
 
 
 def main():
     seen = json.loads(SEEN.read_text()) if SEEN.exists() else {"cards": [], "rounds": {}, "spend": False}
-    db = sqlite3.connect(f"file:{DATA}/kanban.db?mode=ro", uri=True)
+    db = sqlite3.connect(f"file:{profile_io.HOME}/kanban.db?mode=ro", uri=True)
     try:
         check_stuck(db, seen)
         check_rounds(db, seen)

@@ -11,8 +11,9 @@ import json
 import re
 from pathlib import Path
 
-# Both live next to this script; their names aren't importable with an import statement.
-alerts = importlib.import_module("quota-alerts")
+import profile_io
+
+# Lives next to this script; its name isn't importable with an import statement.
 usage = importlib.import_module("go-usage")
 
 # The last run's models and the Langfuse mismatches already reported; survives a Deploy.
@@ -85,18 +86,18 @@ def mismatches(models, definitions, used):
 
 
 def definitions():
-    out, page, pages, keys = [], 1, 1, alerts.langfuse_keys()
+    out, page, pages = [], 1, 1
     while page <= pages:
-        data = alerts.langfuse("models", {"page": page, "limit": 100}, keys)
+        data = profile_io.langfuse("models", {"page": page, "limit": 100})
         out, page, pages = out + data["data"], page + 1, data["meta"]["totalPages"]
     return out
 
 
 def main():
-    plan = usage.get(usage.API + "go/status", usage.read_key())["product"]
-    models = {m["id"]: facts(m) for m in usage.get(usage.MODELS)["data"] if m["type"] == "chat"}
-    homes = sorted((alerts.DATA / "profiles").glob("*/config.yaml"))
-    profiles = {p: alerts.profile_model(p) for p in ["default"] + [h.parent.name for h in homes]}
+    plan = usage.console("go/status")["product"]
+    models = {m["id"]: facts(m) for m in usage.catalog() if m["type"] == "chat"}
+    homes = sorted((profile_io.HOME / "profiles").glob("*/config.yaml"))
+    profiles = {p: profile_io.profile_model(p) for p in ["default"] + [h.parent.name for h in homes]}
 
     seen = json.loads(SEEN.read_text()) if SEEN.exists() else None
     changed = changes(seen["models"], models, plan) if seen else []

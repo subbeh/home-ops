@@ -36,9 +36,9 @@ The `cron create` commands in the `hermes.yaml` header are working examples; the
 
 - **Deliver**: `--deliver inbox` files an agent run in the Profile's app Inbox, `--deliver push` pushes a notification (the only app target for a script-only job). Add `--failure-deliver push` to inbox jobs.
 - **Replies**: replying to an Inbox item continues the run's session, with the chat's toolsets rather than the job's.
-- **Pre-check scripts** get a scrubbed env: pass a key through with `terminal.env_passthrough` in the Profile's `hermes_profiles` config. Ship the script from the repo through `hermes.yaml`, as `actions-failures.py` is.
+- **Pre-check scripts** get a scrubbed env: `import profile_io` and use its `key()`, which reads the Profile's `.env`, and its HTTP reads and `push()`. Ship the script from the repo through `hermes.yaml`, as `actions-failures.py` is; a Profile without scripts yet also needs its own `profile_io.py` entry there.
 - **Unattended jobs**: a job nobody answers, such as vault-nightly, gets a per-job `enabled_toolsets` list of tools that never wait for an approval, and `--deliver local --failure-deliver push` when it should post nothing (header step 19).
-- **No-model jobs**: `--no-agent` runs only the script and delivers its stdout. To send several notices, the script calls `hermes send -t push` itself, as `quota-alerts.py` does.
+- **No-model jobs**: `--no-agent` runs only the script and delivers its stdout. To send several notices, the script calls `profile_io.push()` itself, as `quota-alerts.py` does.
 - **Test** with `hermes [-p <profile>] cron run <id>` and check the app. Test a delivery change with a throwaway job, and remove it afterwards.
 
 ## Hermes skills

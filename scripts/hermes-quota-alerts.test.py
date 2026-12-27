@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
 # Self-test for the hermes quota-alerts cron script's notice rules. Run with `just docs-test`.
-import importlib.util
+import importlib
 import pathlib
 import sqlite3
 import sys
 import unittest
 from collections import Counter
-from unittest import mock
 
 # The script's dir is copied to the vps as-is, so keep __pycache__ out of it.
 sys.dont_write_bytecode = True
-_path = pathlib.Path(__file__).resolve().parent.parent / "ansible/services/data/hermes/quota-alerts.py"
-_spec = importlib.util.spec_from_file_location("quota_alerts", _path)
-qa = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(qa)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "ansible/services/data/hermes"))
+qa = importlib.import_module("quota-alerts")
 
 CHAT = "local-111"
 
@@ -45,20 +42,12 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.posts = []
         self.seen = {"cards": [], "rounds": {}, "spend": False}
-        orig_post = qa.post
-        qa.post = self.posts.append
-        self.addCleanup(setattr, qa, "post", orig_post)
+        orig_push = qa.profile_io.push
+        qa.profile_io.push = self.posts.append
+        self.addCleanup(setattr, qa.profile_io, "push", orig_push)
 
 
 RL = "rate_limited"
-
-
-class Post(unittest.TestCase):
-    def test_sends_to_the_push_target(self):
-        with mock.patch.object(qa.subprocess, "run") as run:
-            run.return_value.returncode = 0
-            qa.post("hi")
-        self.assertEqual(run.call_args.args[0], ["hermes", "send", "-t", "push", "hi"])
 
 
 class Stuck(Base):
@@ -109,7 +98,7 @@ class Stuck(Base):
             if "Card b" in text:
                 raise SystemExit("send failed")
             self.posts.append(text)
-        qa.post = fail_on_b
+        qa.profile_io.push = fail_on_b
         with self.assertRaises(SystemExit):
             qa.check_stuck(db, self.seen)
         self.assertEqual(self.seen["cards"], ["a"])

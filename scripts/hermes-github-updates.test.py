@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 # Self-test for the hermes github-updates script's report. Run with `just docs-test`.
-import importlib.util
+import importlib
 import pathlib
 import sys
 import unittest
 
 # The script's dir is copied to the vps as-is, so keep __pycache__ out of it.
 sys.dont_write_bytecode = True
-_path = pathlib.Path(__file__).resolve().parent.parent / "ansible/services/data/hermes/github-updates.py"
-_spec = importlib.util.spec_from_file_location("github_updates", _path)
-gu = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(gu)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "ansible/services/data/hermes"))
+gu = importlib.import_module("github-updates")
 
 SINCE = "2026-11-15T06:00:00Z"
 NEW, OLD = "2026-11-15T20:00:00Z", "2026-11-14T20:00:00Z"

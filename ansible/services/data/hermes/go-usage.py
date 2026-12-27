@@ -6,28 +6,22 @@ exits 0 and says when OpenCode can't be read, so the brief still posts.
 """
 
 import json
-import urllib.request
 from datetime import datetime
-from pathlib import Path
+
+import profile_io
 
 FLAG = 0.75
 # Undocumented; the models list below it is documented, and needs no key.
 API = "https://opencode.ai/console/api/"
 MODELS = "https://opencode.ai/inference/go/v1/models"
-DATA = Path(__file__).resolve().parent.parent
 
 
-def read_key():
-    env = dict(l.strip().split("=", 1) for l in (DATA / ".env").read_text().splitlines() if "=" in l and l[0] != "#")
-    return env["OPENCODE_GO_API_KEY"].strip('"')
+def console(path):
+    return json.loads(profile_io.read(API + path, f"Bearer {profile_io.key('OPENCODE_GO_API_KEY')}"))
 
 
-def get(url, key=None):
-    # Cloudflare blocks urllib's default User-Agent.
-    headers = {"User-Agent": "hermes-go-usage"} | ({"Authorization": f"Bearer {key}"} if key else {})
-    req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.load(resp)
+def catalog():
+    return json.loads(profile_io.read(MODELS))["data"]
 
 
 def allowance(model, plan):
@@ -66,13 +60,12 @@ def report(status, models, allowances):
 
 def main():
     try:
-        key = read_key()
-        status = get(API + "go/status", key)
+        status = console("go/status")
         # shortcut: from= takes a date, so the billing month's first day counts whole; fine for a brief.
         since, today = status["access"]["startsAt"][:10], datetime.now().date().isoformat()
-        models = get(f"{API}usage/models?range=30d&from={since}&to={today}&page=1&pageSize=50&costOrder=desc", key)["items"]
+        models = console(f"usage/models?range=30d&from={since}&to={today}&page=1&pageSize=50&costOrder=desc")["items"]
         # What blocks is the plan's shared meters; the per-model lines only show which model is spending.
-        allowances = {m["id"]: allowance(m, status["product"]) for m in get(MODELS)["data"]}
+        allowances = {m["id"]: allowance(m, status["product"]) for m in catalog()}
         print(report(status, models, allowances))
     except Exception as e:  # any failure, a bad key included: the brief posts without usage
         print(f"OpenCode Go usage unavailable: the console API couldn't be read ({type(e).__name__}).")

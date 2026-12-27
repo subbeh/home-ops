@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 # Self-test for the hermes go-usage pre-check script's report. Run with `just docs-test`.
-import importlib.util
+import importlib
 import pathlib
 import sys
 import unittest
+from unittest import mock
 
 # The script's dir is copied to the vps as-is, so keep __pycache__ out of it.
 sys.dont_write_bytecode = True
-_path = pathlib.Path(__file__).resolve().parent.parent / "ansible/services/data/hermes/go-usage.py"
-_spec = importlib.util.spec_from_file_location("go_usage", _path)
-gu = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(gu)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "ansible/services/data/hermes"))
+gu = importlib.import_module("go-usage")
 
 
 def meter(used, limit):
@@ -51,12 +50,11 @@ class Report(unittest.TestCase):
         self.assertIsNone(gu.allowance({"go": {"monthly_usage": None}}, "go"))
 
     def test_unreachable_still_prints(self):
-        gu.DATA = pathlib.Path(__file__).resolve().parent  # no .env here, so main() fails before any request
         from io import StringIO
         from contextlib import redirect_stdout
 
         buf = StringIO()
-        with redirect_stdout(buf):
+        with mock.patch.object(gu, "console", side_effect=gu.profile_io.Unavailable), redirect_stdout(buf):
             gu.main()
         self.assertIn("OpenCode Go usage unavailable", buf.getvalue())
 

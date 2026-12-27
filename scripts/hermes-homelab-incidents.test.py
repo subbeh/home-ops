@@ -2,7 +2,7 @@
 # Self-test for the hermes homelab-incidents pre-check: the down threshold and once-per-incident wakes.
 # Run with `just docs-test`.
 import contextlib
-import importlib.util
+import importlib
 import io
 import json
 import pathlib
@@ -14,10 +14,8 @@ from unittest import mock
 # Keep __pycache__ out of the dir Ansible ships from.
 sys.dont_write_bytecode = True
 
-_path = pathlib.Path(__file__).resolve().parent.parent / "ansible/services/data/hermes/homelab-incidents.py"
-_spec = importlib.util.spec_from_file_location("homelab_incidents", _path)
-incidents = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(incidents)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "ansible/services/data/hermes"))
+incidents = importlib.import_module("homelab-incidents")
 
 OK = {"success": True, "timestamp": "t0"}
 
@@ -43,9 +41,7 @@ class Down(unittest.TestCase):
 class Main(unittest.TestCase):
     def run_main(self, statuses):
         stdout = io.StringIO()
-        resp = mock.MagicMock()
-        resp.__enter__.return_value = io.StringIO(json.dumps(statuses))
-        with mock.patch.object(incidents.urllib.request, "urlopen", return_value=resp), contextlib.redirect_stdout(stdout):
+        with mock.patch.object(incidents.profile_io, "read", return_value=json.dumps(statuses)), contextlib.redirect_stdout(stdout):
             incidents.main()
         return stdout.getvalue().splitlines()
 
@@ -63,7 +59,7 @@ class Main(unittest.TestCase):
     def test_gatus_unreachable_wakes_once(self):
         with tempfile.TemporaryDirectory() as d:
             incidents.DOWN = pathlib.Path(d) / "down.json"
-            with mock.patch.object(incidents.urllib.request, "urlopen", side_effect=OSError("refused")):
+            with mock.patch.object(incidents.profile_io, "read", side_effect=incidents.profile_io.Unavailable("refused")):
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):
                     incidents.main()

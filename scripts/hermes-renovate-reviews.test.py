@@ -41,7 +41,7 @@ class Main(unittest.TestCase):
             return json.dumps([{"filename": f"ansible/services/{name}.yaml", "patch": "+image: app:2"}])
 
         out = io.StringIO()
-        with mock.patch.object(rr.failures, "get", get), mock.patch.object(rr, "SEEN", self.seen), \
+        with mock.patch.object(rr.profile_io, "github", get), mock.patch.object(rr, "SEEN", self.seen), \
                 mock.patch.object(rr, "CARDS", self.cards), contextlib.redirect_stdout(out):
             rr.main()
         *text, gate = out.getvalue().splitlines()

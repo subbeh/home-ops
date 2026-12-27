@@ -7,8 +7,10 @@ it stays in the down list until a check finds it up again. The last line is the 
 """
 
 import json
-import urllib.request
+import urllib.error
 from pathlib import Path
+
+import profile_io
 
 # On the services network, which hermes joins; results come oldest first.
 GATUS_URL = "http://gatus:8080/api/v1/endpoints/statuses"
@@ -37,9 +39,8 @@ def down(endpoints):
 
 def main():
     try:
-        with urllib.request.urlopen(GATUS_URL, timeout=30) as resp:
-            now = down(json.load(resp))
-    except (OSError, ValueError) as e:
+        now = down(json.loads(profile_io.read(GATUS_URL)))
+    except (profile_io.Unavailable, urllib.error.HTTPError, ValueError) as e:
         # A stopped Gatus can't alert about itself, so its outage is an incident too.
         now = {"gatus-api": {"name": "gatus", "errors": [f"Gatus API unreachable: {e}"]}}
     seen = set(json.loads(DOWN.read_text())) if DOWN.exists() else set()

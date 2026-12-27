@@ -77,8 +77,8 @@
 #      enabled in ops' plugins.enabled.
 #  10. ops cron job actions-failures (docs/services/hermes/profiles.md): every 15 min the
 #      actions-failures.py pre-check, shipped below, wakes ops only for a newly failed GitHub
-#      Actions run. Cron scripts get a scrubbed env, so ops' terminal.env_passthrough passes
-#      GITHUB_ACTIONS_TOKEN. `hermes -p ops cron create "every 15m" "<prompt>" --name actions-failures
+#      Actions run. It reads GITHUB_ACTIONS_TOKEN from ops' .env, since cron scripts get a
+#      scrubbed env. `hermes -p ops cron create "every 15m" "<prompt>" --name actions-failures
 #      --script actions-failures.py --deliver inbox --failure-deliver push`, with the prompt:
 #      "The script output lists GitHub Actions runs of subbeh/home-ops that failed since the last
 #      check, each with the log tail of its failed jobs. For each run, reply with its workflow,
@@ -627,8 +627,8 @@ hermes:
           platform_toolsets:
             cli: [clarify, code_execution, computer_use, connections, cronjob, delegation, file, image_gen, memory, session_search, skills, terminal, todo, tts, vision, homelab]
             cron: [clarify, code_execution, computer_use, connections, cronjob, delegation, file, homelab, image_gen, memory, session_search, skills, terminal, todo, tts, vision]
-          # Step 10.
-          terminal: {env_passthrough: [GITHUB_ACTIONS_TOKEN]}
+          # Emptied, not dropped: the merge never removes a key, and this one held GITHUB_ACTIONS_TOKEN.
+          terminal: {env_passthrough: []}
           # Step 24.
           tools: {tool_search: {enabled: "off"}}
           # Step 31: browser and web on every platform, not only in the two lists above.
@@ -713,6 +713,11 @@ hermes:
       src: hermes/crawl4ai
     - dest: "{{ services_data_dir }}/hermes/data/profiles/health/plugins/crawl4ai"
       src: hermes/crawl4ai
+    # Shared by the scripts below, which can import only from their own Profile's scripts dir.
+    - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/scripts/profile_io.py"
+      src: hermes/profile_io.py
+    - dest: "{{ services_data_dir }}/hermes/data/scripts/profile_io.py"
+      src: hermes/profile_io.py
     - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/scripts/actions-failures.py"
       src: hermes/actions-failures.py
     - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/scripts/homelab-incidents.py"

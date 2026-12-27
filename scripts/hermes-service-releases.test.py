@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
 # Self-test for the hermes service-releases script's Service list and report. Run with `just docs-test`.
 import contextlib
-import importlib.util
+import importlib
 import io
 import pathlib
 import sys
-import tempfile
 import unittest
 from unittest import mock
 
 # The script's dir is copied to the vps as-is, so keep __pycache__ out of it.
 sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-_spec = importlib.util.spec_from_file_location("service_releases", ROOT / "ansible/services/data/hermes/service-releases.py")
-sr = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(sr)
+sys.path.insert(0, str(ROOT / "ansible/services/data/hermes"))
+sr = importlib.import_module("service-releases")
 
 SINCE = "2026-11-15T06:00:00Z"
 NEW, OLD = "2026-11-15T20:00:00Z", "2026-11-14T20:00:00Z"
@@ -87,11 +85,9 @@ class Report(unittest.TestCase):
 class Main(unittest.TestCase):
     def test_unreadable_github_is_one_line(self):
         out = io.StringIO()
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sr, "DATA", pathlib.Path(tmp)), \
-                mock.patch.object(sr.urllib.request, "urlopen", side_effect=OSError), contextlib.redirect_stdout(out):
-            (sr.DATA / ".env").write_text('GITHUB_ACTIONS_TOKEN="t"\n')
+        with mock.patch.object(sr.profile_io, "graphql", side_effect=sr.profile_io.Unavailable), contextlib.redirect_stdout(out):
             sr.main()
-        self.assertEqual(out.getvalue(), "GitHub unavailable: your Services' releases couldn't be read (OSError).\n")
+        self.assertEqual(out.getvalue(), "GitHub unavailable: your Services' releases couldn't be read (Unavailable).\n")
 
 
 if __name__ == "__main__":

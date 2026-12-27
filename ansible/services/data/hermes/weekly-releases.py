@@ -9,8 +9,9 @@ import importlib
 import json
 from datetime import datetime, timedelta, timezone
 
-# Both live next to this script; their names aren't importable with an import statement.
-alerts = importlib.import_module("quota-alerts")
+import profile_io
+
+# Lives next to this script; its name isn't importable with an import statement.
 releases = importlib.import_module("service-releases")
 
 # Watched besides the Services: name: (GitHub repo, ""). One line each.
@@ -29,13 +30,13 @@ def week_start(now):
 
 
 def main():
-    token = releases.read_token()
-    services = releases.upstreams(releases.fetch(token, releases.FILES)["repository"]) | EXTRA
-    data = releases.fetch(token, releases.releases_query([r for r, _ in services.values() if r]))
+    repo, _ = profile_io.graphql(releases.FILES)
+    services = releases.upstreams(repo["repository"]) | EXTRA
+    data, _ = profile_io.graphql(releases.releases_query([r for r, _ in services.values() if r]))
     since = week_start(datetime.now()).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     out = releases.report(services, data, since, "in the past week", NOTES_MAX)
     if out[0].endswith("none."):
-        alerts.post(out[0])
+        profile_io.push(out[0])
         print(json.dumps({"wakeAgent": False}))
         return
     print("\n".join(out))

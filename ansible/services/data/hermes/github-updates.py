@@ -8,13 +8,10 @@ reads GitHub's GraphQL search with default's GITHUB_ACTIONS_TOKEN. It always exi
 and says when GitHub can't be read, so the brief still posts.
 """
 
-import json
-import urllib.request
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
-API = "https://api.github.com/graphql"
-DATA = Path(__file__).resolve().parent.parent
+import profile_io
+
 PR_ROLES = {"yours": "author:@me", "assigned": "assignee:@me"}
 ISSUE_ROLES = {"yours": "author:@me", "assigned": "assignee:@me"}
 # Who acted and when; the last 50 events cover a day's activity on one PR, the last 20 on one issue.
@@ -43,16 +40,6 @@ def query(since):
     parts = [search(f"p{i}", f"is:pr is:open archived:false {q}", PR_FIELDS) for i, q in enumerate(PR_ROLES.values())]
     parts += [search(f"i{i}", f"is:issue updated:>={since} {q}", ISSUE_FIELDS) for i, q in enumerate(ISSUE_ROLES.values())]
     return "{ viewer { login } " + " ".join(parts) + " }"
-
-
-def fetch(token, since):
-    req = urllib.request.Request(API, data=json.dumps({"query": query(since)}).encode(), headers={"Authorization": f"Bearer {token}", "User-Agent": "hermes-github-updates"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        body = json.load(resp)
-    # GraphQL errors come with a 200; a node the token can't read comes back null beside them.
-    if not body.get("data"):
-        raise RuntimeError(body["errors"][0].get("message"))
-    return body["data"], [e.get("message", "") for e in body.get("errors", [])]
 
 
 def error_lines(errors):
@@ -133,9 +120,8 @@ def issue_lines(data, since):
 
 def main():
     try:
-        env = dict(l.strip().split("=", 1) for l in (DATA / ".env").read_text().splitlines() if "=" in l and l[0] != "#")
         since = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        data, errors = fetch(env["GITHUB_ACTIONS_TOKEN"].strip('"'), since)
+        data, errors = profile_io.graphql(query(since))
         print("\n".join(pr_lines(data, since) + issue_lines(data, since) + error_lines(errors)))
     except Exception as e:  # any failure, a bad token included: the brief posts without GitHub
         print(f"GitHub unavailable: PRs and issues couldn't be read ({type(e).__name__}).")

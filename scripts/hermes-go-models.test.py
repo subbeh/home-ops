@@ -35,14 +35,11 @@ class Run(unittest.TestCase):
         self.catalog, self.defs = [model("flash-1")], [definition("flash-1")]
 
     def run_main(self):
-        def get(url, key=None):
-            return {"data": copy.deepcopy(self.catalog)} if url == gm.usage.MODELS else {"product": "go"}
-
         out = io.StringIO()
-        with mock.patch.object(gm, "SEEN", self.seen), mock.patch.object(gm.usage, "read_key", return_value="k"), \
-                mock.patch.object(gm.usage, "get", get), mock.patch.object(gm, "definitions", lambda: self.defs), \
-                mock.patch.object(gm.alerts, "profile_model", return_value="flash-1"), \
-                mock.patch.object(gm.alerts, "DATA", self.seen.parent), contextlib.redirect_stdout(out):
+        with mock.patch.object(gm, "SEEN", self.seen), mock.patch.object(gm.usage, "console", return_value={"product": "go"}), \
+                mock.patch.object(gm.usage, "catalog", lambda: copy.deepcopy(self.catalog)), mock.patch.object(gm, "definitions", lambda: self.defs), \
+                mock.patch.object(gm.profile_io, "profile_model", return_value="flash-1"), \
+                mock.patch.object(gm.profile_io, "HOME", self.seen.parent), contextlib.redirect_stdout(out):
             gm.main()
         return out.getvalue()
 
