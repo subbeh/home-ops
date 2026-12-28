@@ -22,7 +22,7 @@ An always-on [agent-manager](https://github.com/wainmann/agent-manager) in a con
 Once, from the laptop:
 
 1. After the first image build, make the package public on GitHub (Packages → agent-manager → Package settings), then deploy the Service.
-2. Copy the binaries and the SSH files, plus what the dotfiles' `dev` profile lists in their `mate.yaml`:
+2. Copy the binaries and the SSH files. mate also needs its own local files from the laptop, which its docs on encryption and secrets name:
 
    ```sh
    cd ~ && tar ch .ssh/authorized_keys .ssh/keys.d/id_github-ssh-key .local/bin/{mate,agent-manager,aven} |
