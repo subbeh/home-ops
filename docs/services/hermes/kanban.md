@@ -9,11 +9,21 @@ Hermes's [Kanban board](https://hermes-agent.nousresearch.com/docs/user-guide/fe
 ## How a goal becomes cards
 
 1. In Hermes Mobile, open a new chat with default (titled Steward in the app) and send `Use kanban_create with triage on to start this as a Kanban goal, and do nothing else: <goal>`. default's `kanban_create` creates the root card and makes the chat the goal's: its notices come back there ([Following a goal in the app](#following-a-goal-in-the-app)). The `/kanban create` slash command doesn't work there: app chats run only `/kanban`'s read verbs (`list`, `show`, `stats` and the like), and the app answers "This Hermes gateway doesn't support that action".
-2. Triage splits the goal into child cards with dependencies: research first, then writing, then review.
+2. Triage splits the goal into child cards with dependencies: research first, then writing, then review. One model call does this, the auto-decomposer, on glm-5.3-flash ([why not deepseek-v4.1-flash](#why-the-decomposer-runs-on-glm)).
 3. After the split, the **orchestrator** owns the root card (`kanban.orchestrator_profile: orchestrator`). It routes each child to a Profile by its description. A child that names no existing Profile goes to researcher (`kanban.default_assignee`).
 4. The gateway's dispatcher starts a worker for each card that is ready, two at a time (`kanban.max_in_progress`: [safety.md](safety.md#resource-limits)). The worker runs as its Profile, does the job and hands in its full notes or deliverable as a markdown file listed in `kanban_complete`'s `artifacts`, which the card keeps as an attachment ([Following a goal in the app](#following-a-goal-in-the-app)). Research notes and deliverables are written to the goal's folder in the vault, so they outlive the board ([vault.md](vault.md#what-the-kanban-team-writes)). The card's `result` field goes unused: it reaches neither the app nor the next worker. A child card's context carries each done parent's summary and `metadata`, each cut short. A card's scratch workspace is deleted when it completes, but Hermes first copies declared artifacts into the card's attachments.
 5. Workers never create cards. Follow-ups go in their summary, and the orchestrator plans them.
 6. When every child is done, the orchestrator writes a short summary on the root card (what was delivered, what is uncertain, what is left) and closes it.
+
+### Why the decomposer runs on GLM
+
+The decomposer asks its model for JSON with an `assignee` and `parents` (the cards it waits for) on every card. On `auto` it ran on deepseek-v4.1-flash, and two goals in December 2026 came out with every card on researcher and no dependencies, so writing and review didn't wait for the research.
+
+Hermes keeps no copy of the replies, but replaying the call on past goals shows the fault: the model writes a long body for each card and then often leaves both keys out. Hermes accepts that without an error: a card with no assignee goes to `kanban.default_assignee`, and one with no `parents` starts at once. deepseek-v4.1-flash got 3 of 6 replays wrong (two without the keys, one broken JSON), one of them at high reasoning effort. glm-5.3-flash got 6 of 6 right and deepseek-v4-pro 3 of 3, and GLM is the cheaper of those two.
+
+The likely trigger is a model update: OpenCode Go now serves deepseek-v4.1-flash's 14 December update under the same name, and goals split well until the end of November. Hermes's prompt and parsing didn't change in between. The two versions of the model weren't compared.
+
+To check a split, run `hermes kanban show <card>` on the writing card: its assignee is writer and it lists the research cards as parents. The decomposer's call is in neither Langfuse nor `hermes insights`. Its model is in `/opt/data/logs/agent.log`, on the line `Auxiliary kanban_decomposer: using`.
 
 ## The review loop
 

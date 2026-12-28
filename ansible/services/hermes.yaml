@@ -114,7 +114,9 @@
 #      Its Kanban lines come from kanban-board.py, shipped and run the same way; it needs no key.
 #  14. Auxiliary models, every Profile (docs/services/hermes/profiles.md): on `auto` they use the
 #      Profile's main model, so hermes_config pins them to deepseek-v4.1-flash, and vision to
-#      glm-5.3-flash.
+#      glm-5.3-flash. The Kanban decomposer runs on glm-5.3-flash too: deepseek-v4.1-flash often leaves
+#      out each card's assignee and parents, and Hermes then gives every card to researcher, unlinked,
+#      with no error (docs/services/hermes/kanban.md#why-the-decomposer-runs-on-glm).
 #  15. Web backends, for every Profile with the web Key set
 #      (docs/services/hermes/README.md#web-search-and-page-reads): hermes_config pins
 #      web.search_backend searxng and web.extract_backend crawl4ai, so searches go to the searxng
@@ -499,6 +501,7 @@ hermes:
         approval: {provider: opencode-go, model: deepseek-v4.1-flash}
         background_review: {provider: opencode-go, model: deepseek-v4.1-flash}
         vision: {provider: opencode-go, model: glm-5.3-flash}
+        kanban_decomposer: {provider: opencode-go, model: glm-5.3-flash}
       # Step 3: advanced-delegation's routes, and the iteration cap of each subagent.
       delegation:
         max_iterations: 100
