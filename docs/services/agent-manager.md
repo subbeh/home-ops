@@ -21,11 +21,12 @@ An always-on [agent-manager](https://github.com/wainmann/agent-manager) in a con
 
 Once, from the laptop:
 
-1. After the first image build, make the package public on GitHub (Packages → agent-manager → Package settings), then deploy the Service.
-2. Copy the binaries and the SSH files. mate also needs its own local files from the laptop, which its docs on encryption and secrets name:
+1. After the first image build, make the package public on GitHub (Packages → agent-manager → Package settings), then deploy the Service. The Deploy writes the dotfiles' age key from `AGENT_MANAGER_AGE_KEY`.
+2. Copy the binaries, the SSH files and mate's encrypted secrets cache, which is too big for Secrets Manager. There's no Bitwarden in the container, so copy the cache again after a secret in the dotfiles changes:
 
    ```sh
-   cd ~ && tar ch .ssh/authorized_keys .ssh/keys.d/id_github-ssh-key .local/bin/{mate,agent-manager,aven} |
+   cd ~ && tar ch .ssh/authorized_keys .ssh/keys.d/id_github-ssh-key .local/bin/{mate,agent-manager,aven} \
+     .local/state/statemate/secrets.age |
      ssh vps 'cd /opt/data/agent-manager/home && tar xp && chown -R 2000:2000 .'
    ```
 
