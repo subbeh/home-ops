@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 30
     steps:
       # Service file names match their top-level key. Semaphore is never Auto-deployed:
-      # recreating it would kill this very task.
+      # recreating it would kill this very task. Nor is agent-manager: that ends its running agents.
       - name: Select Services
         id: select
         env:
@@ -39,7 +39,7 @@ jobs:
           fi
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$pr/files" --jq '.[].filename')
           services=$(sed -nE 's#^ansible/services/([^/]+)\.yaml$#\1#p' <<< "$files" \
-            | { grep -vx semaphore || true; } | paste -sd, -)
+            | { grep -vxE 'semaphore|agent-manager' || true; } | paste -sd, -)
           echo "Renovate PR #$pr, Services: ${services:-none}"
           echo "services=$services" >> "$GITHUB_OUTPUT"
 

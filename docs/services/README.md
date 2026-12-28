@@ -5,6 +5,7 @@ Every Service defined in [`ansible/services/`](../../ansible/services/). Version
 
 | Service | Description | Host(s) | URL | Notes |
 |---|---|---|---|---|
+| [agent-manager](../../ansible/services/agent-manager.yaml) | Always-on agent-manager for coding agents, reached over SSH from every device | vps |  | [agent-manager.md](agent-manager.md) |
 | [atuin](../../ansible/services/atuin.yaml) | Sync server for Atuin shell history, plus an Atuin AI server backed by OpenAI | vps | [atuin.vps.sbbh.cloud](https://atuin.vps.sbbh.cloud)<br>[atuin-ai.vps.sbbh.cloud](https://atuin-ai.vps.sbbh.cloud) |  |
 | [audiobookshelf](../../ansible/services/audiobookshelf.yaml) | Audiobook server and player | nas-media | [audiobookshelf.svc.sbbh.cloud](https://audiobookshelf.svc.sbbh.cloud) |  |
 | [aven](../../ansible/services/aven.yaml) | Sync server for the Aven task manager, plus the MCP server hermes and ChatGPT use | vps | [aven.vps.sbbh.cloud](https://aven.vps.sbbh.cloud) |  |
