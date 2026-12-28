@@ -4,6 +4,7 @@ covers:
   - ansible/services/data/hermes/profile_io.py
   - ansible/services/data/hermes/actions-failures.py
   - ansible/services/data/hermes/homelab-incidents.py
+  - ansible/services/data/hermes/hosts-update-results.py
   - ansible/services/data/hermes/go-usage.py
   - ansible/services/data/hermes/go-models.py
   - ansible/services/data/hermes/github-updates.py
@@ -113,6 +114,7 @@ A cron job runs a prompt on a schedule, each run in a fresh session, and posts t
 | `homelab-report` | `ops` | daily 06:30 | Posts what needs attention in the homelab to ops' Inbox: endpoints down, containers exited or restarting, failed Deploys and Host updates. Files a task for each one that needs you. Posts nothing when all is well |
 | `renovate-reviews` | `ops` | daily 07:00 | Files a review in ops' Inbox per batch of Renovate PRs that wait for your merge: safe, or the breaking changes and the repo edits they need, quoting the release notes. `/renovate` in the app merges them ([safety.md](safety.md#merging-from-the-app)). Posts nothing when no PR is new |
 | `hosts-update` | `ops` | first Saturday of the month, 10:00 | Says in ops' Inbox that the monthly Host updates are due. Changes nothing until you reply ([Monthly Host updates](#monthly-host-updates)) |
+| `hosts-update-results` | `ops` | every 5 min | Pushes how each Host update went, once all started ones have ended. No model call ([Monthly Host updates](#monthly-host-updates)) |
 | `quota-alerts` | `default` | every 15 min | Posts a notice for a Kanban card stuck on the usage limit, a goal's third or later review round, or a spend spike, as a push. No model call ([kanban.md](kanban.md#quota-alerts)) |
 | `morning-brief` | `default` | daily 06:30 | Posts the weather, the last day's headlines on the USER.md topics, with new releases of the assigned Services as the self-hosting topic, today's aven tasks, the user's open GitHub PRs and issue updates, blocked and stuck Kanban cards, and OpenCode Go usage to the Inbox, through the `morning-brief` skill ([README.md](README.md#planning-and-focus-skills)) |
 | `plan-day` | `default` | daily 06:45 | Starts the [plan-day skill](README.md#planning-and-focus-skills) in the Inbox, with health's [recovery read](#training-in-plan-day) |
@@ -126,7 +128,7 @@ A cron job runs a prompt on a schedule, each run in a fresh session, and posts t
 
 `homelab-incidents` runs [`homelab-incidents.py`](../../../ansible/services/data/hermes/homelab-incidents.py), shipped beside `actions-failures.py`. It reads Gatus's statuses over the services network and counts an endpoint as down once its last 3 checks failed, Gatus's own alert threshold, so the wake matches the Pushover alert and a Deploy's restart doesn't count. An endpoint wakes ops once: it stays on the script's down list until a check finds it up, so a long outage gets one diagnosis, and Pushover stays the alert path. When Gatus itself doesn't answer, that is the incident. ops then reads the container's logs and recent Deploys with the [homelab plugin](#the-homelab-plugin). `homelab-report` has no script: it makes one model call each morning and answers `[SILENT]`, which Hermes doesn't post, when nothing needs attention.
 
-**Delivery:** jobs run by the agent deliver to `inbox`, so a run is read in the app under its Profile and a reply continues the run's own session, with that chat's full toolsets rather than the job's. The script-only `quota-alerts` delivers to `push`, and every job's failures push.
+**Delivery:** jobs run by the agent deliver to `inbox`, so a run is read in the app under its Profile and a reply continues the run's own session, with that chat's full toolsets rather than the job's. The script-only `quota-alerts` and `hosts-update-results` deliver to `push`, and every job's failures push.
 
 `morning-brief` runs [`go-usage.py`](../../../ansible/services/data/hermes/go-usage.py) as its pre-check script, which Ansible ships into default's `scripts/` dir. It reads the plan's usage meters and this billing month's spend per model from the OpenCode console API, the one behind the console's Billing drawer, with default's `OPENCODE_GO_API_KEY` from `/opt/data/.env`, and prints them for the brief, flagging anything over 75%. Each model's allowance on the current plan comes from OpenCode's [models list](https://opencode.ai/inference/go/v1/models). The console API is undocumented, so a change on OpenCode's side shows up as "usage unavailable" in the brief rather than a missing brief: the script prints that on any failure. A manual `/morning-brief` has no pre-check, so the skill runs the script in the terminal.
 
@@ -158,8 +160,9 @@ The `hosts-update` job keeps the Debian Hosts' packages current, with your appro
 2. Reply `go`, or name Hosts to leave out. ops then shows one approval card per Host. A Deny, or 5 minutes without an answer, skips that Host.
 3. Each approved Host's run of the [hosts-update playbook](../../runbooks/deploy.md#host-updates) queues in Semaphore, which runs one at a time. LXCs go before the Proxmox Hosts, whose reboot stops them, and the vps goes last, because its update can restart Semaphore and Hermes.
 4. Right after the last card, ops posts a summary: per Host its Semaphore link, or that it was skipped.
+5. Once every run has ended, you get one push: ✅ or ❌ per Host, with the Semaphore link of each that failed.
 
-- **Outcomes**: the summary comes before the runs end, so it holds none. A failed run shows up in the next morning's `homelab-report`, and Gatus alerts when an update breaks a Service. Confusing part: a vps run can end red although the update went through, when it upgrades Docker and so restarts Semaphore ([deploy.md](../../runbooks/deploy.md#host-updates)).
+- **Results**: the push comes from [`hosts-update-results.py`](../../../ansible/services/data/hermes/hosts-update-results.py), which reads Semaphore every 5 minutes. It covers every run of the `hosts-update` template, also one you start by hand. A failed run also shows up in the next morning's `homelab-report`, and Gatus alerts when an update breaks a Service. Confusing part: a vps run can end red, or never end, although the update went through, when it upgrades Docker and so restarts Semaphore ([deploy.md](../../runbooks/deploy.md#host-updates)). A run without an end after 3 hours is pushed as "no result".
 - **Why a reply first**: Hermes denies every approval in a cron run ([safety.md](safety.md#manual-approvals)). A reply turns the run's session into a normal chat, where the cards work.
 - **Schedule**: `hermes cron create` and `cron edit` refuse the `#` in `6#1`, the cron syntax for a month's first Saturday, so step 34 in [`hermes.yaml`](../../../ansible/services/hermes.yaml)'s header sets it in Python. Editing the schedule any other way loses it.
 

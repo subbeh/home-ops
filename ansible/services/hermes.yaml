@@ -330,10 +330,13 @@
 #      Host in that order, one call at a time, leaving out any Host the user names to skip. When a card
 #      is denied or times out, go on with the next Host and don't ask again. Then, without waiting for
 #      the runs, reply with one line per Host: its Semaphore link, or skipped, or the error. End by
-#      saying that the runs go one after another, and that a failed one shows in the next morning's
-#      homelab report." Then `update_job("<id>", {"schedule": {"kind": "cron", "expr":
+#      saying that the runs go one after another, and that a push with the results follows once all
+#      have ended." Then `update_job("<id>", {"schedule": {"kind": "cron", "expr":
 #      "0 10 * * 6#1", "display": "first Saturday 10:00"}})` as in step 19, with
 #      HERMES_HOME=/opt/data/profiles/ops: the CLI refuses the # that means the month's first Saturday.
+#      The push comes from the hosts-update-results.py script, shipped below, with no model call:
+#      `hermes -p ops cron create "every 5m" --name hosts-update-results --script
+#      hosts-update-results.py --no-agent --deliver push`.
 #
 # Low-disk notice: the gateway asks each Profile with a home channel, once a week while the disk is
 # low, whether to delete old chat history, unless that Profile's own config.yaml sets
@@ -722,6 +725,8 @@ hermes:
       src: hermes/actions-failures.py
     - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/scripts/homelab-incidents.py"
       src: hermes/homelab-incidents.py
+    - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/scripts/hosts-update-results.py"
+      src: hermes/hosts-update-results.py
     - dest: "{{ services_data_dir }}/hermes/data/profiles/ops/scripts/renovate-reviews.py"
       src: hermes/renovate-reviews.py
     - dest: "{{ services_data_dir }}/hermes/data/scripts/quota-alerts.py"
