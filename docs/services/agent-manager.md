@@ -30,8 +30,8 @@ Once, from the laptop:
      ssh vps 'cd /opt/data/agent-manager/home && tar xp && chown -R 2000:2000 .'
    ```
 
-3. Log in with `ssh -p 2222 sysadm@<vps tailnet name>`. Point SSH at the GitHub key in `~/.ssh/config` (`Host github.com`, `IdentityFile ~/.ssh/keys.d/id_github-ssh-key`), then run `STATEMATE_DIR=/data/workspace/dotfiles mate apply`. It picks the `dev` profile. Skip its `docker-install` script: there's no systemd.
-4. In a new login, sign in: `claude` (`/login`, the personal account), `codex login`, `gh auth login`, and `aven sync join` with the invitation from `aven sync invite` on the laptop.
+3. Log in with `ssh -p 2222 sysadm@<vps tailnet name>`. Run `gh auth login`, which some of the dotfiles' scripts need, then `STATEMATE_DIR=/data/workspace/dotfiles mate apply`. It picks the `devbox` profile. Answer no when it offers to install packages: sudo doesn't work in the container.
+4. In a new login, sign in: `claude` (`/login`, the personal account), `codex login`, and `aven sync join` with the invitation from `aven sync invite` on the laptop.
 5. Bring over agent-manager's settings, from the laptop, then make new sessions start in a worktree:
 
    ```sh
@@ -44,7 +44,7 @@ Once, from the laptop:
 Then on each device:
 
 - **Laptops**: add a `Host` entry with the port to `~/.ssh/config`, connect once by hand to accept the host key, then add it in agent-manager with `C`. Diff review, the editor, restart and fork don't work on remote rows; for those, run `agent-manager` in the container over SSH.
-- **Phone**: an SSH app over the tailnet, running `am-remote`. Add its public key to `~/.ssh/authorized_keys` in the container.
+- **Phone**: an SSH app over the tailnet, running `am-remote`. Add its public key in the dotfiles, since they write the container's `~/.ssh/authorized_keys`.
 
 ## Working in the shared workspace
 
@@ -55,6 +55,7 @@ Syncthing also syncs each repo's `.git`, and two machines writing to one leaves 
 - Commit to move work: a branch committed in the container shows up on the laptop once Syncthing has caught up, to check out and build there.
 - git's automatic gc is off in the container.
 - Commits made there are signed with the GitHub SSH key, since the GPG key isn't there. Add the SSH key to GitHub once as a signing key, or they show as unverified.
+
 ## Deploying
 
 Every Deploy recreates the container, which ends all running agents, so it's never Auto-deployed and its Renovate PRs never automerge. Deploy it by hand when nothing is working:
