@@ -5,8 +5,9 @@
 FROM archlinux:base-devel@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36
 
 # The pacman packages of the dotfiles' devbox profile (`mate packages list -p devbox`) without vifm's
-# desktop viewers and fuse mounts, plus python, rsync, shellcheck and kitty's terminfo. sudo can't work in
-# the container (no-new-privileges), so a new system package goes here.
+# desktop viewers and fuse mounts, plus python, rsync, shellcheck, kitty's terminfo and, on the last line,
+# the libraries agent-browser's Chrome needs. sudo can't work in the container (no-new-privileges), so a
+# new system package goes here.
 RUN pacman -Syu --noconfirm --needed \
       7zip age arp-scan bat btop bun coreutils croc dash dialog diffnav direnv docker docx2txt \
       dumptorrent duf dust eza \
@@ -16,6 +17,7 @@ RUN pacman -Syu --noconfirm --needed \
       python-pipenv resvg ripgrep rsync rust selene shellcheck socat speedtest-cli sshpass strace \
       stylua sudo tldr tmux tree tree-sitter-cli unrar unzip upterm uv vifm vim vivid wget whois \
       worktrunk xz yazi yq zoxide zsh zstd \
+      at-spi2-core libcups libxcomposite libxdamage libxkbcommon libxrandr \
     && rm -rf /var/cache/pacman/pkg/* /etc/ssh/ssh_host_*
 
 # uid 2000 owns the workspace on the vps. '*' leaves the account without a password but not locked,
