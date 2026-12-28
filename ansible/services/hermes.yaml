@@ -330,10 +330,10 @@
 #      Host in that order, one call at a time, leaving out any Host the user names to skip. When a card
 #      is denied or times out, go on with the next Host and don't ask again. Then, without waiting for
 #      the runs, reply with one line per Host: its Semaphore link, or skipped, or the error. End by
-#      saying that the runs go one after another, and that a push with the results follows once all
-#      have ended." Then `update_job("<id>", {"schedule": {"kind": "cron", "expr":
-#      "0 10 * * 6#1", "display": "first Saturday 10:00"}})` as in step 19, with
-#      HERMES_HOME=/opt/data/profiles/ops: the CLI refuses the # that means the month's first Saturday.
+#      saying that the runs go one after another, and that the results follow as a push." Then
+#      `update_job("<id>", {"schedule": {"kind": "cron", "expr": "0 10 * * 6#1", "display": "first
+#      Saturday 10:00"}})` as in step 19, with HERMES_HOME=/opt/data/profiles/ops: the CLI refuses
+#      the # that means the month's first Saturday.
 #      The push comes from the hosts-update-results.py script, shipped below, with no model call:
 #      `hermes -p ops cron create "every 5m" --name hosts-update-results --script
 #      hosts-update-results.py --no-agent --deliver push`.

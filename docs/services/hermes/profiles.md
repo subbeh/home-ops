@@ -160,7 +160,7 @@ The `hosts-update` job keeps the Debian Hosts' packages current, with your appro
 2. Reply `go`, or name Hosts to leave out. ops then shows one approval card per Host. A Deny, or 5 minutes without an answer, skips that Host.
 3. Each approved Host's run of the [hosts-update playbook](../../runbooks/deploy.md#host-updates) queues in Semaphore, which runs one at a time. LXCs go before the Proxmox Hosts, whose reboot stops them, and the vps goes last, because its update can restart Semaphore and Hermes.
 4. Right after the last card, ops posts a summary: per Host its Semaphore link, or that it was skipped.
-5. Once every run has ended, you get one push: ✅ or ❌ per Host, with the Semaphore link of each that failed.
+5. Once every started run has ended, you get a push: ✅ or ❌ per Host, with the Semaphore link of each that failed. A run that ends while a card is still open can get a push of its own.
 
 - **Results**: the push comes from [`hosts-update-results.py`](../../../ansible/services/data/hermes/hosts-update-results.py), which reads Semaphore every 5 minutes. It covers every run of the `hosts-update` template, also one you start by hand. A failed run also shows up in the next morning's `homelab-report`, and Gatus alerts when an update breaks a Service. Confusing part: a vps run can end red, or never end, although the update went through, when it upgrades Docker and so restarts Semaphore ([deploy.md](../../runbooks/deploy.md#host-updates)). A run without an end after 3 hours is pushed as "no result".
 - **Why a reply first**: Hermes denies every approval in a cron run ([safety.md](safety.md#manual-approvals)). A reply turns the run's session into a normal chat, where the cards work.
