@@ -1,6 +1,6 @@
-# The image behind ansible/services/agent-manager.yaml: system packages and sshd only. agent-manager,
-# the agent CLIs, aven and mate live in the persistent home, where they update themselves.
-# .github/workflows/image-agent-manager.yaml builds it, so nothing secret may go in here.
+# The image behind ansible/services/devbox.yaml: system packages and sshd only. agent-manager,
+# the agent CLIs, aven and mate live in the persistent home, so a Deploy keeps them.
+# .github/workflows/image-devbox.yaml builds it, so nothing secret may go in here.
 # Arch, since the dotfiles are written for it.
 FROM archlinux:base-devel@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36
 
@@ -26,7 +26,7 @@ RUN groupadd -g 2000 sysadm \
 # Syncthing shares each .git with the other devices, and a gc on one while another writes corrupts it.
 RUN git config --system gc.auto 0 && git config --system maintenance.auto false
 
-COPY sshd.conf /etc/ssh/sshd_config.d/10-agent-manager.conf
+COPY sshd.conf /etc/ssh/sshd_config.d/10-devbox.conf
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 
 EXPOSE 22

@@ -38,7 +38,7 @@ A real run (no `--check`) refuses unless the tree is clean and `HEAD` is local `
 ## Special cases
 
 - **semaphore**: always deployed by hand, with `--tags semaphore`, and never while an Auto-deploy task is running, since recreating it kills the task.
-- **agent-manager**: always deployed by hand, since recreating it ends the running agents ([agent-manager.md](../services/agent-manager.md#deploying)).
+- **devbox**: always deployed by hand, since recreating it ends the running agents ([devbox.md](../services/devbox.md#deploying)).
 - **traefik**: every Service's URL is briefly down while it's recreated.
 - **New Service with secrets**: add the secrets to `.bws.yaml` first, which the dotfiles bws sync creates in Secrets Manager; the role fails on any missing `bws_secrets.<KEY>`.
 - **Rollback**: revert the commit, then deploy the Service again.

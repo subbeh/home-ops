@@ -1,14 +1,14 @@
 ---
-# Builds images/agent-manager and publishes it as ghcr.io/subbeh/agent-manager:<run number>. Renovate then
-# proposes the new tag for ansible/services/agent-manager.yaml, which is deployed by hand.
-# One-time: after the first run, make the package public (GitHub > Packages > agent-manager >
+# Builds images/devbox and publishes it as ghcr.io/subbeh/devbox:<run number>. Renovate then
+# proposes the new tag for ansible/services/devbox.yaml, which is deployed by hand.
+# One-time: after the first run, make the package public (GitHub > Packages > devbox >
 # Package settings), so the vps can pull it without a login.
-name: Image agent-manager
+name: Image devbox
 
 on:
   push:
     branches: [main]
-    paths: ["images/agent-manager/**"]
+    paths: ["images/devbox/**"]
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      IMAGE: ghcr.io/subbeh/agent-manager:${{ github.run_number }}
+      IMAGE: ghcr.io/subbeh/devbox:${{ github.run_number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -28,7 +28,7 @@ jobs:
         run: >-
           docker build
           --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          -t "$IMAGE" images/agent-manager
+          -t "$IMAGE" images/devbox
 
       - name: Push
         env:

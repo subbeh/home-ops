@@ -1,14 +1,14 @@
 ---
 covers:
-  - ansible/services/agent-manager.yaml
-  - images/agent-manager/**
-  - .github/workflows/image-agent-manager.yaml
+  - ansible/services/devbox.yaml
+  - images/devbox/**
+  - .github/workflows/image-devbox.yaml
 ---
-# agent-manager
+# devbox
 
 An always-on [agent-manager](https://github.com/wainmann/agent-manager) in a container on the vps, so the laptops and the phone share the same agent sessions. It works on the workspace Syncthing keeps on the vps, at the laptop's path (`/data/workspace`).
 
-- **Image**: ours, built from `images/agent-manager` ([automation.md](../automation.md#image-build-githubworkflowsimage-agent-manageryaml)). It holds only system packages and sshd. The agent CLIs, agent-manager, aven and mate live in the home, `/opt/data/agent-manager/home`, where they update themselves and survive a Deploy.
+- **Image**: ours, built from `images/devbox` ([automation.md](../automation.md#image-build-githubworkflowsimage-devboxyaml)). It holds only system packages and sshd. The agent CLIs, agent-manager, aven and mate live in the home, `/opt/data/devbox/home`, so they survive a Deploy.
 - **Processes**: sshd, `agent-manager serve` (status and queued messages with no device connected) and `aven daemon`. The last two are retried every 30 seconds until they're installed.
 
 ## What it can reach
@@ -21,18 +21,24 @@ An always-on [agent-manager](https://github.com/wainmann/agent-manager) in a con
 
 Once, from the laptop:
 
-1. After the first image build, make the package public on GitHub (Packages → agent-manager → Package settings), then deploy the Service. The Deploy writes the dotfiles' age key from `AGENT_MANAGER_AGE_KEY`.
-2. Copy the binaries, the SSH files and mate's encrypted secrets cache, which is too big for Secrets Manager. There's no Bitwarden in the container, so copy the cache again after a secret in the dotfiles changes:
+1. After the first image build, make the package public on GitHub (Packages → devbox → Package settings), then deploy the Service. The Deploy writes the dotfiles' age key from `DEVBOX_AGE_KEY`.
+2. Copy the SSH files and mate's encrypted secrets cache, which is too big for Secrets Manager. There's no Bitwarden in the container, so copy the cache again after a secret in the dotfiles changes:
 
    ```sh
-   cd ~ && tar ch .ssh/authorized_keys .ssh/keys.d/id_github-ssh-key .local/bin/{mate,agent-manager,aven} \
-     .local/state/statemate/secrets.age |
-     ssh vps 'cd /opt/data/agent-manager/home && tar xp && chown -R 2000:2000 .'
+   cd ~ && tar ch .ssh/authorized_keys .ssh/keys.d/id_github-ssh-key .local/state/statemate/secrets.age |
+     ssh vps 'cd /opt/data/devbox/home && tar xp && chown -R 2000:2000 .'
    ```
 
-3. Log in with `ssh -p 2222 sysadm@<vps tailnet name>`. Run `gh auth login`, which some of the dotfiles' scripts need, then `STATEMATE_DIR=/data/workspace/dotfiles mate apply`. It picks the `devbox` profile. Answer no when it offers to install packages: sudo doesn't work in the container.
-4. In a new login, sign in: `claude` (`/login`, the personal account), `codex login`, and `aven sync join` with the invitation from `aven sync invite` on the laptop.
-5. Bring over agent-manager's settings, from the laptop, then make new sessions start in a worktree:
+3. Log in with `ssh -p 2222 sysadm@<vps tailnet name>`, then build mate and agent-manager from the workspace into the home. Run the same commands again to update them:
+
+   ```sh
+   make -C /data/workspace/projects/statemate install
+   GOBIN=~/.local/bin make -C /data/workspace/projects/agent-manager install
+   ```
+
+4. Run `gh auth login`, which some of the dotfiles' scripts need, then `STATEMATE_DIR=/data/workspace/dotfiles ~/.local/bin/mate apply`. It installs the agent CLIs and aven, and picks the `devbox` profile. Answer no when it offers to install packages: sudo doesn't work in the container.
+5. In a new login, sign in: `claude` (`/login`, the personal account), `codex login`, and `aven sync join` with the invitation from `aven sync invite` on the laptop.
+6. Bring over agent-manager's settings, from the laptop, then make new sessions start in a worktree:
 
    ```sh
    agent-manager export --settings --presets --groups - | ssh -p 2222 sysadm@<vps tailnet name> 'zsh -lc "agent-manager import -"'
@@ -61,9 +67,9 @@ Syncthing also syncs each repo's `.git`, and two machines writing to one leaves 
 Every Deploy recreates the container, which ends all running agents, so it's never Auto-deployed and its Renovate PRs never automerge. Deploy it by hand when nothing is working:
 
 ```sh
-just ansible::playbook services --tags agent-manager
+just ansible::playbook services --tags devbox
 ```
 
 Afterwards, and after a reboot of the vps, bring a session back with its conversation with `agent-manager revive <id>`, or revive all of them from the manager.
 
-A new system package goes in `images/agent-manager/Dockerfile`: sudo doesn't work in the container, and anything installed outside the home is gone after a Deploy.
+A new system package goes in `images/devbox/Dockerfile`: sudo doesn't work in the container, and anything installed outside the home is gone after a Deploy.

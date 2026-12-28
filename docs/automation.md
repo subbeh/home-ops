@@ -18,7 +18,7 @@ The hosted Mend Renovate GitHub App ("Renovate Only", mode "Scan and Alert") rea
 |---|---|---|
 | Service images (`ansible/services/*.yaml`) | custom regex manager on `image:`, digests pinned | patch + digest, as a PR, after 3 days |
 | Semaphore (image and annotated `bws` version) | same, plus the annotated-dependency regex manager | never |
-| agent-manager's image, and the Arch base it's built on (`images/agent-manager/Dockerfile`) | same; built-in for the base | never |
+| devbox's image, and the Arch base it's built on (`images/devbox/Dockerfile`) | same; built-in for the base | never |
 | GitHub Actions | built-in, digests pinned | minor, patch and digest, as a PR, after 3 days |
 | Terraform providers | built-in; lock files refreshed monthly | minor + patch, as a PR |
 | mise tools (`.mise/config.toml`) | built-in | minor + patch, straight to `main` (no PR, no checks: those only run on PRs) |
@@ -27,7 +27,7 @@ The hosted Mend Renovate GitHub App ("Renovate Only", mode "Scan and Alert") rea
 Anything not listed (e.g. minor or major image bumps) waits for a manual merge. Meilisearch minor and major bumps don't even open a PR until you tick them under "Pending Approval" on the dashboard: an upgrade needs one start with `--upgrade-db`, and should follow the version karakeep's compose file pins. SearXNG's tags are a date plus a commit, compared by date only: a new day is a patch and automerges, a new month or year waits. unifi's MongoDB never gets a PR past the newest version the UniFi Network Application supports, because Mongo can't be downgraded. A merged Renovate PR Auto-deploys no matter who merged it. Hermes reviews the waiting ones each morning and posts most of them in the app as [a card with a Merge button](#merge-from-the-app-githubworkflowsmerge-renovateyaml).
 
 - **Release age**: updates younger than 3 days wait on the dashboard under "Pending Status Checks"; the PR's `renovate/stability-days` check turns green once they're old enough. Releases without a timestamp (most digests) aren't held.
-- **Pin digest PRs** ("pin dependencies") add `@sha256:` to new or unpinned images. They never automerge. Merging one Auto-deploys every Service it touches (but never Semaphore or agent-manager), which recreates their containers with the same image.
+- **Pin digest PRs** ("pin dependencies") add `@sha256:` to new or unpinned images. They never automerge. Merging one Auto-deploys every Service it touches (but never Semaphore or devbox), which recreates their containers with the same image.
 - **PR automerge** relies on the repo's "Allow auto-merge" setting. To annotate a pinned version so Renovate tracks it, put this comment on the line above the version:
 
 ```yaml
@@ -45,16 +45,16 @@ The check uses no secrets and runs with only `ANSIBLE_CONFIG=ansible/ansible.cfg
 3. A check that the generated docs are current.
 4. `renovate-config-validator --strict`.
 
-## Image build (`.github/workflows/image-agent-manager.yaml`)
+## Image build (`.github/workflows/image-devbox.yaml`)
 
-A push to `main` that touches `images/agent-manager/` builds the agent-manager Service's image and pushes it to `ghcr.io/subbeh/agent-manager`, tagged with the run number. It uses only the workflow's own token. Renovate then opens a PR with the new tag; merge it and deploy by hand ([services/agent-manager.md](services/agent-manager.md#deploying)).
+A push to `main` that touches `images/devbox/` builds the devbox Service's image and pushes it to `ghcr.io/subbeh/devbox`, tagged with the run number. It uses only the workflow's own token. Renovate then opens a PR with the new tag; merge it and deploy by hand ([services/agent-manager.md](services/agent-manager.md#deploying)).
 
 ## Auto-deploy (`.github/workflows/deploy.yaml`)
 
 Only merged Renovate Version Bumps Auto-deploy. Hand edits are always deployed by hand ([runbooks/deploy.md](runbooks/deploy.md)).
 
 1. A push to `main` that touches `ansible/services/*.yaml` starts the workflow.
-2. It continues only if the commit belongs to a PR opened by `renovate[bot]`. The Services to deploy are that PR's changed Service files, minus `semaphore` and `agent-manager`.
+2. It continues only if the commit belongs to a PR opened by `renovate[bot]`. The Services to deploy are that PR's changed Service files, minus `semaphore` and `devbox`.
 3. It joins the tailnet as an ephemeral `tag:ci` node and starts a Semaphore task with those Services as tags.
 4. It polls until the task succeeds or fails, and mirrors the result. Only the status and the task link are logged (the repo is public); the output stays in Semaphore.
 
@@ -78,7 +78,7 @@ Merge in Hermes Mobile's `/renovate` ([services/hermes/safety.md](services/herme
 - `renovate[bot]` opened the PR, from a branch of this repo, and it's open against `main`.
 - Its head is still the reviewed commit. GitHub checks that once more while merging.
 - The `check` job passed, and no other check or status is pending or failed.
-- It only edits files matching `ansible/services/*.yaml`, and none of `semaphore.yaml`, `hermes.yaml` and `agent-manager.yaml`.
+- It only edits files matching `ansible/services/*.yaml`, and none of `semaphore.yaml`, `hermes.yaml` and `devbox.yaml`.
 
 A refusal ends the run green, with the reason as a warning: it's an answer, and a red run would have Hermes diagnose it as a failure. A red run means the merge itself failed.
 

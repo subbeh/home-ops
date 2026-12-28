@@ -40,8 +40,8 @@
     },
     {
       // Never Auto-deployed: merge their PRs together with a manual Deploy.
-      description: "Never auto merge Semaphore and agent-manager",
-      matchFileNames: ["ansible/services/semaphore.yaml", "ansible/services/agent-manager.yaml"],
+      description: "Never auto merge Semaphore and devbox",
+      matchFileNames: ["ansible/services/semaphore.yaml", "ansible/services/devbox.yaml"],
       automerge: false,
     },
     {
