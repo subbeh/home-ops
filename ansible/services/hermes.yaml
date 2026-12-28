@@ -35,7 +35,8 @@
 #      mimo-v2.6-pro (docs/services/hermes/profiles.md says why), and reviewer's agent.max_turns 40.
 #      Hermes drafted each description and SOUL.md; the user approved them. The reviewer's SOUL.md spot-checks about 5 citations
 #      and finishes by turn 30, since a worker out of turns can't call kanban_complete; the
-#      orchestrator's blocks the goal after two failed rechecks. No further reviewer cap: on mimo a
+#      orchestrator's blocks the goal after two failed rechecks, and links each recheck to the goal's
+#      card, or the goal never resumes (docs/services/hermes/kanban.md#the-review-loop). No further reviewer cap: on mimo a
 #      review costs under 1% of its monthly allowance (kimi took 114% in 11 days), so the 40-turn
 #      limit is the only one. shortcut: no cap on review rounds, upgrade if reviewer spend passes
 #      about 10% of mimo's allowance in a month. The kanban keys in hermes_config: orchestrator

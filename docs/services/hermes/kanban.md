@@ -29,7 +29,7 @@ To check a split, run `hermes kanban show <card>` on the writing card: its assig
 
 The reviewer reads the card's acceptance criteria, the writer's output and the researcher's sources. It returns PASS, FAIL or BLOCKED, with a punch-list, and never edits the work.
 
-On FAIL, the orchestrator adds two chained cards: a writer fix, then a reviewer recheck. After two failed rechecks on one deliverable it adds no more: it blocks the root card with kind `needs_input`, giving the latest punch-list and asking the user what to do. Without that cap, one goal looped through three more drafts and spent about $13 in three hours. A blocked card is unblocked only once its cause is fixed, since a card that is still broken just fails again.
+On FAIL, the orchestrator adds two chained cards: a writer fix, then a reviewer recheck. It links the recheck to the root card as a parent, then blocks the root with kind `dependency`, so the root resumes by itself when the recheck is done. The order matters: Hermes turns a `dependency` block on a card with no unfinished parent into `needs_input`, and the goal then waits for you. After two failed rechecks on one deliverable it adds no more: it blocks the root card with kind `needs_input`, giving the latest punch-list and asking the user what to do. Without that cap, one goal looped through three more drafts and spent about $13 in three hours. A blocked card is unblocked only once its cause is fixed, since a card that is still broken just fails again.
 
 `kanban.review_dispatch` is `false`. When true, Hermes runs its own review step on finished cards. Off, the reviewer is an ordinary card and review stays a manual gate.
 
