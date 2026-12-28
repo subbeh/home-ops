@@ -20,7 +20,7 @@ calibre-web-automated:
       group: "1000"
 
   containers:
-    - image: ghcr.io/crocodilestick/calibre-web-automated:v4.0.8@sha256:5e00373854247750cc3e4479b492ae09293ff5e06ed10177f226634d97888679
+    - image: ghcr.io/crocodilestick/calibre-web-automated:v5.0.0@sha256:96b653d693a644ef3d6daae5705b363df7db859ba0cc9c486467ee0c96262dec
       ports:
         - "8083:8083"
         # The Kobo leaves the port out of its Host header, so Kobo sync's Init hands it an oauth_host
