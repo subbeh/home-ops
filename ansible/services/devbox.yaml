@@ -26,6 +26,9 @@ devbox:
     - dest: "{{ services_data_dir }}/devbox/home/.config/statemate/key.txt"
       mode: "0600"
       content: "{{ bws_secrets.DEVBOX_AGE_KEY }}\n"
+    # Where the dotfiles are, so mate runs from any directory.
+    - dest: "{{ services_data_dir }}/devbox/home/.config/statemate/config.yaml"
+      content: "source_dir: /data/workspace/dotfiles\n"
     # Not authorized_keys: the dotfiles write that one.
     - dest: "{{ services_data_dir }}/devbox/home/.ssh/authorized_keys2"
       mode: "0600"

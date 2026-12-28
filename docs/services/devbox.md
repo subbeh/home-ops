@@ -22,9 +22,9 @@ An always-on [agent-manager](https://github.com/wainmann/agent-manager) in a con
 
 Once, from the laptop:
 
-1. After the first image build, make the package public on GitHub (Packages → devbox → Package settings), then deploy the Service from the laptop. The Deploy writes the home-ops public key from `HOME_OPS_SSH_PUBLIC_KEY` and the dotfiles' age key from `DEVBOX_AGE_KEY`, copies mate's encrypted secrets cache from the laptop, and builds mate and agent-manager from the workspace into the home.
+1. After the first image build, make the package public on GitHub (Packages → devbox → Package settings), then deploy the Service from the laptop. The Deploy writes the home-ops public key from `HOME_OPS_SSH_PUBLIC_KEY` and the dotfiles' age key from `DEVBOX_AGE_KEY`, tells mate where the dotfiles are, copies its encrypted secrets cache from the laptop, and builds mate and agent-manager from the workspace into the home.
 2. Log in with the home-ops key: `ssh -p 2222 sysadm@<vps tailnet name>`.
-3. Run `gh auth login`, which some of the dotfiles' scripts need, then `STATEMATE_DIR=/data/workspace/dotfiles ~/.local/bin/mate apply`. It installs the agent CLIs and aven, and picks the `devbox` profile. Answer no when it offers to install packages: sudo doesn't work in the container.
+3. Run `gh auth login`, which some of the dotfiles' scripts need, then `~/.local/bin/mate apply`. It installs the agent CLIs and aven, and picks the `devbox` profile. Answer no to pacman packages: sudo doesn't work in the container.
 4. In a new login, sign in: `claude` (`/login`, the personal account), `codex login`, and `aven sync join` with the invitation from `aven sync invite` on the laptop.
 5. Bring over agent-manager's settings, from the laptop, then make new sessions start in a worktree:
 
