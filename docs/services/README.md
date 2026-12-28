@@ -5,7 +5,6 @@ Every Service defined in [`ansible/services/`](../../ansible/services/). Version
 
 | Service | Description | Host(s) | URL | Notes |
 |---|---|---|---|---|
-| [agent-manager](../../ansible/services/agent-manager.yaml) | Always-on agent-manager for coding agents, reached over SSH from every device | vps |  | [agent-manager.md](agent-manager.md) |
 | [atuin](../../ansible/services/atuin.yaml) | Sync server for Atuin shell history, plus an Atuin AI server backed by OpenAI | vps | [atuin.vps.sbbh.cloud](https://atuin.vps.sbbh.cloud)<br>[atuin-ai.vps.sbbh.cloud](https://atuin-ai.vps.sbbh.cloud) |  |
 | [audiobookshelf](../../ansible/services/audiobookshelf.yaml) | Audiobook server and player | nas-media | [audiobookshelf.svc.sbbh.cloud](https://audiobookshelf.svc.sbbh.cloud) |  |
 | [aven](../../ansible/services/aven.yaml) | Sync server for the Aven task manager, plus the MCP server hermes and ChatGPT use | vps | [aven.vps.sbbh.cloud](https://aven.vps.sbbh.cloud) |  |
@@ -14,6 +13,7 @@ Every Service defined in [`ansible/services/`](../../ansible/services/). Version
 | [calibre-web-automated](../../ansible/services/calibre-web-automated.yaml) | Ebook library that imports new books from its ingest folder | nas-media | [calibre-web-automated.svc.sbbh.cloud](https://calibre-web-automated.svc.sbbh.cloud) |  |
 | [copyparty](../../ansible/services/copyparty.yaml) | Web file manager for nas-svc's Service data and the media share | nas-svc | [copyparty.svc.sbbh.cloud](https://copyparty.svc.sbbh.cloud) |  |
 | [crawl4ai](../../ansible/services/crawl4ai.yaml) | Crawl4AI page reader that turns web pages into markdown for Hermes and Claude Code | nuc-svc | [crawl4ai.svc.sbbh.cloud](https://crawl4ai.svc.sbbh.cloud) |  |
+| [devbox](../../ansible/services/devbox.yaml) | Always-on agent-manager for coding agents, reached over SSH from every device | vps |  | [devbox.md](devbox.md) |
 | [docker-socket-proxy](../../ansible/services/docker-socket-proxy.yaml) | Docker socket proxy that lets hermes list containers and read their logs | vps |  |  |
 | [dufs](../../ansible/services/dufs.yaml) | Web file manager for the Host's Service data and synced workspace | vps | [dufs.vps.sbbh.cloud](https://dufs.vps.sbbh.cloud) |  |
 | [gatus](../../ansible/services/gatus.yaml) | Status dashboard, plus the dead-man's switch for restic backups | vps | [status.vps.sbbh.cloud](https://status.vps.sbbh.cloud) |  |
