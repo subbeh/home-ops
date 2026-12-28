@@ -86,5 +86,6 @@ Semaphore runs the services playbook for Auto-deploys, the hosts-update playbook
 - It's never Auto-deployed itself: recreating its container would kill the running task. Deploy it by hand with `--tags semaphore`. Its Renovate PRs never automerge.
 - It runs one task at a time, so concurrent Auto-deploys queue, also behind a live fix or a Host update.
 - The image has no `bws`, so a pre-task installs the pinned musl build into `/opt/data/semaphore/bin`.
+- It installs the collections from Galaxy before a template's first run, again when `requirements.yml` changes, and again after its container is recreated, which loses the record of the install. That run fails while Galaxy is down, Auto-deploys included, so don't Deploy semaphore then. `hosts-update` and `host-fix` need no collections and skip the install.
 - Tasks don't inherit the container's env. `BWS_ACCESS_TOKEN` (Bitwarden `SEMAPHORE_BWS_ACCESS_TOKEN`, from a dedicated machine account) is forwarded to them, and `ANSIBLE_CONFIG` is set for them, both on the container, so the variable group stays empty.
 - The one-time UI setup (key, repo, inventory, variable group, template, API token, the `hermes-ops` Task Runner user) is at the top of `ansible/services/semaphore.yaml`.
