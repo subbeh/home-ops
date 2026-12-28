@@ -2,12 +2,9 @@
 # agent-manager and its agents, always on, for the laptops and the phone to attach to over SSH. The image
 # is ours (images/agent-manager). Setup, use and Deploys: docs/services/agent-manager.md.
 # Every Deploy ends the running agents, so it's never Auto-deployed.
-# AGENT_MANAGER_DISCORD_WEBHOOK: Discord > channel settings > Integrations > Webhooks.
 # See https://github.com/wainmann/agent-manager/blob/main/docs/ssh-connections.md
 agent-manager:
   description: Always-on agent-manager for coding agents, reached over SSH from every device
-
-  no_log: true
 
   files:
     - dest: "{{ services_data_dir }}/agent-manager/home"
@@ -20,14 +17,6 @@ agent-manager:
     # Keeps build caches out of the restic backups, which skip a directory with this file.
     - dest: "{{ services_data_dir }}/agent-manager/home/.cache/CACHEDIR.TAG"
       content: "Signature: 8a477f597d28d172789f06886806bc55\n"
-    - dest: "{{ services_data_dir }}/agent-manager/home/.config/agent-manager/hooks.toml"
-      mode: "0600"
-      content: |
-        schema_version = 1
-
-        [[hooks.notification]]
-        command = ["sh", "-c", '''jq -n '{content: "**\(env.AM_TITLE)**\n\(env.AM_BODY)"[:2000], allowed_mentions: {parse: []}}' | curl -fsS -H "Content-Type: application/json" -d @- "{{ bws_secrets.AGENT_MANAGER_DISCORD_WEBHOOK }}"''']
-        timeout = "15s"
 
   containers:
     - image: ghcr.io/subbeh/agent-manager:1

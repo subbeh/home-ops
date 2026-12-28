@@ -9,8 +9,7 @@ covers:
 An always-on [agent-manager](https://github.com/wainmann/agent-manager) in a container on the vps, so the laptops and the phone share the same agent sessions. It works on the workspace Syncthing keeps on the vps, at the laptop's path (`/data/workspace`).
 
 - **Image**: ours, built from `images/agent-manager` ([automation.md](../automation.md#image-build-githubworkflowsimage-agent-manageryaml)). It holds only system packages and sshd. The agent CLIs, agent-manager, aven and mate live in the home, `/opt/data/agent-manager/home`, where they update themselves and survive a Deploy.
-- **Processes**: sshd, `agent-manager serve` (status, queued messages and alerts with no device connected) and `aven daemon`. The last two are retried every 30 seconds until they're installed.
-- **Alerts**: a hook posts to a Discord webhook when a session waits or fails. `hooks.toml` is written by the Deploy, so change it in the Service file.
+- **Processes**: sshd, `agent-manager serve` (status and queued messages with no device connected) and `aven daemon`. The last two are retried every 30 seconds until they're installed.
 
 ## What it can reach
 
@@ -22,9 +21,8 @@ An always-on [agent-manager](https://github.com/wainmann/agent-manager) in a con
 
 Once, from the laptop:
 
-1. Create a webhook in Discord (channel settings → Integrations → Webhooks) and add it to `.bws.yaml` as `AGENT_MANAGER_DISCORD_WEBHOOK`.
-2. After the first image build, make the package public on GitHub (Packages → agent-manager → Package settings), then deploy the Service.
-3. Copy the binaries, the SSH files and what the dotfiles can't decrypt or fetch there:
+1. After the first image build, make the package public on GitHub (Packages → agent-manager → Package settings), then deploy the Service.
+2. Copy the binaries, the SSH files and what the dotfiles can't decrypt or fetch there:
 
    ```sh
    cd ~ && tar ch .ssh/authorized_keys .ssh/keys.d/id_github-ssh-key .local/bin/{mate,agent-manager,aven} \
@@ -32,9 +30,9 @@ Once, from the laptop:
      ssh vps 'cd /opt/data/agent-manager/home && tar xp && chown -R 2000:2000 .'
    ```
 
-4. Log in with `ssh -p 2222 sysadm@<vps tailnet name>`. Point SSH at the GitHub key in `~/.ssh/config` (`Host github.com`, `IdentityFile ~/.ssh/keys.d/id_github-ssh-key`), then run `STATEMATE_DIR=/data/workspace/dotfiles mate apply`. It picks the `container` profile. Skip its `docker-install` script: there's no systemd.
-5. In a new login, sign in: `claude` (`/login`, the personal account), `codex login`, `gh auth login`, `atuin login`, and `aven sync join` with the invitation from `aven sync invite` on the laptop.
-6. Bring over agent-manager's settings, from the laptop, then make new sessions start in a worktree:
+3. Log in with `ssh -p 2222 sysadm@<vps tailnet name>`. Point SSH at the GitHub key in `~/.ssh/config` (`Host github.com`, `IdentityFile ~/.ssh/keys.d/id_github-ssh-key`), then run `STATEMATE_DIR=/data/workspace/dotfiles mate apply`. It picks the `container` profile. Skip its `docker-install` script: there's no systemd.
+4. In a new login, sign in: `claude` (`/login`, the personal account), `codex login`, `gh auth login`, `atuin login`, and `aven sync join` with the invitation from `aven sync invite` on the laptop.
+5. Bring over agent-manager's settings, from the laptop, then make new sessions start in a worktree:
 
    ```sh
    agent-manager export --settings --presets --groups - | ssh -p 2222 sysadm@<vps tailnet name> 'zsh -lc "agent-manager import -"'
