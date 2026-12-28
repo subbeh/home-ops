@@ -52,8 +52,8 @@ jobs:
           # A rename would hide the old path, so only edits in place count.
           other=$(gh api --paginate "$repo/pulls/$PR/files" --jq '.[]
             | select(.status != "modified" or (.filename | test("^ansible/services/[^/]+\\.yaml$") | not)
-                or (.filename | test("/(semaphore|hermes)\\.yaml$"))) | .filename')
-          [ -z "$other" ] || refuse "it changes more than Service files, or semaphore or hermes: merge it by hand."
+                or (.filename | test("/(semaphore|hermes|agent-manager)\\.yaml$"))) | .filename')
+          [ -z "$other" ] || refuse "it changes more than Service files, or semaphore, hermes or agent-manager: merge it by hand."
 
           runs=$(gh api "$repo/commits/$HEAD/check-runs?per_page=100")
           statuses=$(gh api "$repo/commits/$HEAD/status?per_page=100")

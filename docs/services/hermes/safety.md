@@ -138,7 +138,7 @@ The daily `renovate-reviews` job ([profiles.md](profiles.md#cron-jobs)) files it
 - **No model between pick and merge**: the release notes a verdict is based on are other people's text, so they could talk ops into a wrong ✅, but not into a merge. `/renovate` is a plugin command, so no model runs it, and the PR number and reviewed commit it merges come from the job's pre-check script, never from the answer.
 - **Who can merge**: a session in the app, or another Webapp client, which signs in with the Webapp's password ([mobile.md](mobile.md#sign-in)). The command refuses in a messaging chat, whoever types it. Only a picked **Merge** merges: no answer, a timeout, Cancel or anything typed merges nothing.
 - **A PR stays offered** until it's merged or skipped, or closes. Skip drops it until a new version gets a new review. A refused or failed merge keeps it, so you can try again, for example once the checks are green. The outcome, merged or why the workflow refused, replaces the command's "Merging #n…" message in the chat, so it stays there even when the app's connection drops while the merge runs.
-- **Not offered**: a PR the workflow would refuse anyway, such as semaphore, hermes or a collection. Its verdict is only in the review, and you merge it by hand.
+- **Not offered**: a PR the workflow would refuse anyway, such as semaphore, hermes, agent-manager or a collection. Its verdict is only in the review, and you merge it by hand.
 
 Known limits:
 

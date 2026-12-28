@@ -51,6 +51,7 @@ The workflow mirrors the task's result, so a failed Deploy shows as a failed wor
 | Hand edit to a Service, the role, group_vars or the inventory | Committed straight to `main`; the local hooks run the `check` steps and the deploy workflow skips it | Deploy by hand: `just ansible::playbook services --tags <service>` |
 | Minor or major image bump | Renovate opens a PR and waits | Review, merge; it then Auto-deploys like any Version Bump |
 | Semaphore bump | Never automerges | Merge, then `--tags semaphore` by hand |
+| agent-manager bump, or a change in `images/agent-manager/` | A pushed change builds a new image, which Renovate proposes; never automerges | Merge, then `--tags agent-manager` by hand when no agent is working |
 | mise tool (minor/patch) | Renovate commits straight to `main` | Nothing; `mise install` picks it up |
 | Ansible collection (`requirements.yml`) | Renovate opens a PR and waits | Review, merge, then `just setup` |
 | `terraform/cloudflare` | TFC plans the PR, applies on merge | Nothing |

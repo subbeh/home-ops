@@ -1,0 +1,55 @@
+---
+# agent-manager and its agents, always on, for the laptops and the phone to attach to over SSH. The image
+# is ours (images/agent-manager). Setup, use and Deploys: docs/services/agent-manager.md.
+# Every Deploy ends the running agents, so it's never Auto-deployed.
+# See https://github.com/wainmann/agent-manager/blob/main/docs/ssh-connections.md
+agent-manager:
+  description: Always-on agent-manager for coding agents, reached over SSH from every device
+
+  no_log: true
+
+  files:
+    - dest: "{{ services_data_dir }}/agent-manager/home"
+      mode: "0700"
+    # Only root in the container reads the host key.
+    - dest: "{{ services_data_dir }}/agent-manager/ssh"
+      owner: 0
+      group: 0
+      mode: "0700"
+    # Keeps build caches out of the restic backups, which skip a directory with this file.
+    - dest: "{{ services_data_dir }}/agent-manager/home/.cache/CACHEDIR.TAG"
+      content: "Signature: 8a477f597d28d172789f06886806bc55\n"
+    # Lets mate decrypt the dotfiles' encrypted files and its secrets cache.
+    - dest: "{{ services_data_dir }}/agent-manager/home/.config/statemate/key.txt"
+      mode: "0600"
+      content: "{{ bws_secrets.AGENT_MANAGER_AGE_KEY }}\n"
+
+  containers:
+    - image: ghcr.io/subbeh/agent-manager:1
+      hostname: agent-manager
+      # Docker's default network, which no other Service uses: the services one reaches every container.
+      network_mode: bridge
+      ports:
+        - "{{ networks.tailnet.addresses[inventory_hostname] }}:2222:22"
+      # Tailscale's, which also knows the tailnet and home names.
+      dns_servers: [100.100.100.100]
+      # Reaps what the agents leave behind.
+      init: true
+      # Equal limits mean no swap: hermes stalls when the vps runs out of memory.
+      memory: 3g
+      memory_swap: 3g
+      # Leaves a core for the other Services during a build.
+      cpus: 3
+      volumes:
+        - "{{ services_data_dir }}/agent-manager/home:/home/sysadm"
+        - "{{ services_data_dir }}/agent-manager/ssh:/etc/ssh/keys"
+        # The laptop's path, so Claude's per-project data and git's worktree pointers match.
+        - "{{ services_workspace_dir }}:/data/workspace"
+
+  gatus:
+    endpoints:
+      - name: agent-manager
+        group: vps
+        url: "tcp://{{ networks.tailnet.addresses[inventory_hostname] }}:2222"
+        conditions:
+          - "[CONNECTED] == true"

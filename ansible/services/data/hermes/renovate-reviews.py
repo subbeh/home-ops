@@ -22,7 +22,7 @@ SEEN = Path(__file__).with_suffix(".seen.json")
 # PR number: title, link and reviewed commit, offered by the renovate-cards plugin, which adds the verdict.
 CARDS = Path(__file__).with_suffix(".cards.json")
 # What .github/workflows/merge-renovate.yaml merges; the rest isn't offered, since its merge would always be refused.
-MERGEABLE = re.compile(r"ansible/services/(?!(?:semaphore|hermes)\.yaml)[^/]+\.yaml")
+MERGEABLE = re.compile(r"ansible/services/(?!(?:semaphore|hermes|agent-manager)\.yaml)[^/]+\.yaml")
 
 
 def versions(body):
