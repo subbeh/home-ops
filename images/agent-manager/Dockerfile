@@ -4,11 +4,11 @@
 # Arch, since the dotfiles are written for it.
 FROM archlinux:base-devel@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36
 
-# The pacman packages of the dotfiles' container profile (`mate packages list -p container`), plus python,
+# The pacman packages of the dotfiles' dev profile (`mate packages list -p dev`), plus python,
 # rsync, shellcheck and kitty's terminfo. sudo can't work in the container (no-new-privileges), so a new
 # system package goes here.
 RUN pacman -Syu --noconfirm --needed \
-      7zip age arp-scan atuin bat btop bun coreutils croc dash dialog diffnav direnv docker duf dust eza \
+      7zip age arp-scan bat btop bun coreutils croc dash dialog diffnav direnv docker duf dust eza \
       fd ffmpeg fzf gawk git git-delta github-cli gitleaks glow go golangci-lint gopls gron htop \
       imagemagick inetutils iperf3 jq k9s kitty-terminfo kubectl kubectx lazygit less lsof luacheck \
       man-db mise mtr ncdu neovim nmap npm openbsd-netcat openssh perf poppler pyright python \

@@ -22,16 +22,15 @@ An always-on [agent-manager](https://github.com/wainmann/agent-manager) in a con
 Once, from the laptop:
 
 1. After the first image build, make the package public on GitHub (Packages → agent-manager → Package settings), then deploy the Service.
-2. Copy the binaries, the SSH files and what the dotfiles can't decrypt or fetch there:
+2. Copy the binaries and the SSH files, plus what the dotfiles' `dev` profile lists in their `mate.yaml`:
 
    ```sh
-   cd ~ && tar ch .ssh/authorized_keys .ssh/keys.d/id_github-ssh-key .local/bin/{mate,agent-manager,aven} \
-     .claude.personal/{CLAUDE.md,settings.json,langfuse.env,crawl4ai-headers.json} .codex/AGENTS.md .config/opencode/{AGENTS.md,go.key} |
+   cd ~ && tar ch .ssh/authorized_keys .ssh/keys.d/id_github-ssh-key .local/bin/{mate,agent-manager,aven} |
      ssh vps 'cd /opt/data/agent-manager/home && tar xp && chown -R 2000:2000 .'
    ```
 
-3. Log in with `ssh -p 2222 sysadm@<vps tailnet name>`. Point SSH at the GitHub key in `~/.ssh/config` (`Host github.com`, `IdentityFile ~/.ssh/keys.d/id_github-ssh-key`), then run `STATEMATE_DIR=/data/workspace/dotfiles mate apply`. It picks the `container` profile. Skip its `docker-install` script: there's no systemd.
-4. In a new login, sign in: `claude` (`/login`, the personal account), `codex login`, `gh auth login`, `atuin login`, and `aven sync join` with the invitation from `aven sync invite` on the laptop.
+3. Log in with `ssh -p 2222 sysadm@<vps tailnet name>`. Point SSH at the GitHub key in `~/.ssh/config` (`Host github.com`, `IdentityFile ~/.ssh/keys.d/id_github-ssh-key`), then run `STATEMATE_DIR=/data/workspace/dotfiles mate apply`. It picks the `dev` profile. Skip its `docker-install` script: there's no systemd.
+4. In a new login, sign in: `claude` (`/login`, the personal account), `codex login`, `gh auth login`, and `aven sync join` with the invitation from `aven sync invite` on the laptop.
 5. Bring over agent-manager's settings, from the laptop, then make new sessions start in a worktree:
 
    ```sh
@@ -54,8 +53,7 @@ Syncthing also syncs each repo's `.git`, and two machines writing to one leaves 
 - Use a branch on one machine at a time.
 - Commit to move work: a branch committed in the container shows up on the laptop once Syncthing has caught up, to check out and build there.
 - git's automatic gc is off in the container.
-- Commits made there are unsigned, since the GPG key isn't there.
-
+- Commits made there are signed with the GitHub SSH key, since the GPG key isn't there. Add the SSH key to GitHub once as a signing key, or they show as unverified.
 ## Deploying
 
 Every Deploy recreates the container, which ends all running agents, so it's never Auto-deployed and its Renovate PRs never automerge. Deploy it by hand when nothing is working:
