@@ -8,6 +8,9 @@ devbox:
 
   no_log: true
 
+  tasks:
+    post: [devbox-setup.yaml]
+
   files:
     - dest: "{{ services_data_dir }}/devbox/home"
       mode: "0700"
@@ -23,6 +26,11 @@ devbox:
     - dest: "{{ services_data_dir }}/devbox/home/.config/statemate/key.txt"
       mode: "0600"
       content: "{{ bws_secrets.DEVBOX_AGE_KEY }}\n"
+    # Not authorized_keys: the dotfiles write that one.
+    - dest: "{{ services_data_dir }}/devbox/home/.ssh/authorized_keys2"
+      mode: "0600"
+      dir_mode: "0700"
+      content: "{{ bws_secrets.HOME_OPS_SSH_PUBLIC_KEY }}\n"
 
   containers:
     - image: ghcr.io/subbeh/devbox:1

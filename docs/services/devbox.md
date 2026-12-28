@@ -1,6 +1,7 @@
 ---
 covers:
   - ansible/services/devbox.yaml
+  - ansible/services/tasks/devbox-setup.yaml
   - images/devbox/**
   - .github/workflows/image-devbox.yaml
 ---
@@ -21,24 +22,11 @@ An always-on [agent-manager](https://github.com/wainmann/agent-manager) in a con
 
 Once, from the laptop:
 
-1. After the first image build, make the package public on GitHub (Packages → devbox → Package settings), then deploy the Service. The Deploy writes the dotfiles' age key from `DEVBOX_AGE_KEY`.
-2. Copy the SSH files and mate's encrypted secrets cache, which is too big for Secrets Manager. There's no Bitwarden in the container, so copy the cache again after a secret in the dotfiles changes:
-
-   ```sh
-   cd ~ && tar ch .ssh/authorized_keys .ssh/keys.d/id_github-ssh-key .local/state/statemate/secrets.age |
-     ssh vps 'cd /opt/data/devbox/home && tar xp && chown -R 2000:2000 .'
-   ```
-
-3. Log in with `ssh -p 2222 sysadm@<vps tailnet name>`, then build mate and agent-manager from the workspace into the home. Run the same commands again to update them:
-
-   ```sh
-   make -C /data/workspace/projects/statemate install
-   GOBIN=~/.local/bin make -C /data/workspace/projects/agent-manager install
-   ```
-
-4. Run `gh auth login`, which some of the dotfiles' scripts need, then `STATEMATE_DIR=/data/workspace/dotfiles ~/.local/bin/mate apply`. It installs the agent CLIs and aven, and picks the `devbox` profile. Answer no when it offers to install packages: sudo doesn't work in the container.
-5. In a new login, sign in: `claude` (`/login`, the personal account), `codex login`, and `aven sync join` with the invitation from `aven sync invite` on the laptop.
-6. Bring over agent-manager's settings, from the laptop, then make new sessions start in a worktree:
+1. After the first image build, make the package public on GitHub (Packages → devbox → Package settings), then deploy the Service from the laptop. The Deploy writes the home-ops public key from `HOME_OPS_SSH_PUBLIC_KEY` and the dotfiles' age key from `DEVBOX_AGE_KEY`, copies mate's encrypted secrets cache from the laptop, and builds mate and agent-manager from the workspace into the home.
+2. Log in with the home-ops key: `ssh -p 2222 sysadm@<vps tailnet name>`.
+3. Run `gh auth login`, which some of the dotfiles' scripts need, then `STATEMATE_DIR=/data/workspace/dotfiles ~/.local/bin/mate apply`. It installs the agent CLIs and aven, and picks the `devbox` profile. Answer no when it offers to install packages: sudo doesn't work in the container.
+4. In a new login, sign in: `claude` (`/login`, the personal account), `codex login`, and `aven sync join` with the invitation from `aven sync invite` on the laptop.
+5. Bring over agent-manager's settings, from the laptop, then make new sessions start in a worktree:
 
    ```sh
    agent-manager export --settings --presets --groups - | ssh -p 2222 sysadm@<vps tailnet name> 'zsh -lc "agent-manager import -"'
@@ -50,7 +38,7 @@ Once, from the laptop:
 Then on each device:
 
 - **Laptops**: add a `Host` entry with the port to `~/.ssh/config`, connect once by hand to accept the host key, then add it in agent-manager with `C`. Diff review, the editor, restart and fork don't work on remote rows; for those, run `agent-manager` in the container over SSH.
-- **Phone**: an SSH app over the tailnet, running `am-remote`. Add its public key in the dotfiles, since they write the container's `~/.ssh/authorized_keys`.
+- **Phone**: an SSH app over the tailnet, running `am-remote`. Add its public key in the dotfiles, which write the container's `~/.ssh/authorized_keys`.
 
 ## Working in the shared workspace
 
@@ -73,3 +61,13 @@ just ansible::playbook services --tags devbox
 Afterwards, and after a reboot of the vps, bring a session back with its conversation with `agent-manager revive <id>`, or revive all of them from the manager.
 
 A new system package goes in `images/devbox/Dockerfile`: sudo doesn't work in the container, and anything installed outside the home is gone after a Deploy.
+
+Two things in the home don't update themselves:
+
+- **mate's secrets cache**: there's no Bitwarden in the container. After a secret in the dotfiles changes, `just ansible::playbook services --tags devbox,post-tasks` copies the cache again and leaves the container running.
+- **mate and agent-manager**: the Deploy only builds them when they're missing. To update them, run this in the container:
+
+  ```sh
+  make -C /data/workspace/projects/statemate install
+  GOBIN=~/.local/bin make -C /data/workspace/projects/agent-manager install
+  ```

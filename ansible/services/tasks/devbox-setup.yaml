@@ -1,0 +1,32 @@
+---
+# mate's secrets cache is too big for Secrets Manager (25,000 characters), so it comes from the laptop
+# that runs the Deploy. It's encrypted to the age key the Service file writes.
+- name: devbox | Create the cache's dirs
+  ansible.builtin.file:
+    path: "{{ services_data_dir }}/devbox/home/.local/{{ item }}"
+    state: directory
+    owner: "{{ services_uid }}"
+    group: "{{ services_gid }}"
+    mode: "0755"
+  loop: [state, state/statemate]
+
+- name: devbox | Copy mate's secrets cache
+  ansible.builtin.copy:
+    src: "{{ _cache }}"
+    dest: "{{ services_data_dir }}/devbox/home/.local/state/statemate/secrets.age"
+    owner: "{{ services_uid }}"
+    group: "{{ services_gid }}"
+    mode: "0600"
+  vars:
+    _cache: "{{ lookup('env', 'HOME') }}/.local/state/statemate/secrets.age"
+  when: _cache is file
+  # Encrypted, but a page of noise.
+  diff: false
+
+- name: devbox | Build mate and agent-manager into the home
+  ansible.builtin.command:
+    argv: [docker, exec, --user, sysadm, --env, HOME=/home/sysadm, --env, GOBIN=/home/sysadm/.local/bin, devbox, make, -C, "/data/workspace/projects/{{ item.key }}", install]
+    creates: "{{ services_data_dir }}/devbox/home/.local/bin/{{ item.value }}"
+  loop: "{{ {'statemate': 'mate', 'agent-manager': 'agent-manager'} | dict2items }}"
+  loop_control:
+    label: "{{ item.value }}"
