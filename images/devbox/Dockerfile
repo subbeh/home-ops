@@ -2,7 +2,7 @@
 # the agent CLIs, aven and mate live in the persistent home, so a Deploy keeps them.
 # .github/workflows/image-devbox.yaml builds it, so nothing secret may go in here.
 # Arch, since the dotfiles are written for it.
-FROM archlinux:base-devel@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36
+FROM archlinux:base-devel@sha256:b24d40a3edadc14246e3a45f250e92e4f3b64a2ba56d0ba9af91e22e3f5f9dd8
 
 # The pacman packages of the dotfiles' devbox profile (`mate packages list -p devbox`) without vifm's
 # desktop viewers and fuse mounts, plus python, rsync, shellcheck, kitty's terminfo and, on the last line,
