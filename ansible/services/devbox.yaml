@@ -36,7 +36,7 @@ devbox:
       content: "{{ bws_secrets.HOME_OPS_SSH_PUBLIC_KEY }}\n"
 
   containers:
-    - image: ghcr.io/subbeh/devbox:4
+    - image: ghcr.io/subbeh/devbox:4@sha256:a2e6c862996a4d0e46bf64336e14eeef5d4597ecee503712406148b35c9375a9
       hostname: devbox
       # Docker's default network, which no other Service uses: the services one reaches every container.
       network_mode: bridge
