@@ -65,7 +65,7 @@ A restore writes into the live data dir. Run `docker restart hermes` afterwards 
 
 - **Gatus** checks one endpoint, `hermes`: the Webapp's `/api/status` reports the gateway running, every platform (push) connected, and sign-in required. The public status only counts platforms, so `docker logs hermes` says which one dropped.
 - **Logs**: `docker logs hermes` on the vps.
-- **Model calls**: traces in Langfuse Cloud ([profiles.md](profiles.md#models-and-costs)).
+- **Model calls**: a line per call (`API call #`) in the Profile's `logs/agent.log`, with its model, tokens and latency. Spend: [profiles.md](profiles.md#models-and-costs).
 - **Quick model check** for one Profile: `docker exec hermes hermes -p <profile> chat --oneshot -Q -q "Reply with ok."`.
 
 ## Common failures

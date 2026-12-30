@@ -71,9 +71,7 @@ What that exposes most is ops' Semaphore token. With it, any Profile can run any
 
 Hermes's `plugins.isolation: host` would run a Profile's plugins in a process of their own, away from other Profiles' plugin code. It stays off for ops: the app connector is a platform adapter, which that mode refuses to load, so ops would lose its app pushes, and `/renovate` would fail because it posts its own message. The terminals could still read the token from disk. Look again if upstream lets platform plugins load in that mode.
 
-In its app chats, default holds the kanban tools beside web and browser, so a page that takes it over could create or edit cards that spend the model allowance. The user accepted this for [goals in the app](kanban.md#following-a-goal-in-the-app). What bounds it today: `kanban.max_in_progress: 2` runs at most two cards at a time ([Resource limits](#resource-limits)), and quota-alerts pushes a [spend spike](kanban.md#quota-alerts).
-
-Langfuse traces carry metadata only, so chat content stays off Langfuse Cloud ([profiles.md](profiles.md)).
+In its app chats, default holds the kanban tools beside web and browser, so a page that takes it over could create or edit cards that spend the model allowance. The user accepted this for [goals in the app](kanban.md#following-a-goal-in-the-app). What bounds it today: `kanban.max_in_progress: 2` runs at most two cards at a time ([Resource limits](#resource-limits)), and quota-alerts pushes when the plan's [5-hour usage](kanban.md#quota-alerts) passes 75%.
 
 ## The Deploy tool
 

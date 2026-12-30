@@ -1,14 +1,13 @@
 """The default Profile's go-models cron job (docs/services/hermes/profiles.md#cron-jobs).
 
-Compares OpenCode Go's chat models, prices and allowances with the last run's, and Langfuse's
-opencode-go prices with Go's, and prints what is new for the model to write up. With nothing new
+Compares OpenCode Go's chat models, prices and allowances with the last run's, checks that it still
+lists every Profile's model, and prints what is new for the model to write up. With nothing new
 there is no model call and no post. It only reads: the user applies any change. A failure makes
 Hermes post the error.
 """
 
 import importlib
 import json
-import re
 from pathlib import Path
 
 import profile_io
@@ -16,7 +15,7 @@ import profile_io
 # Lives next to this script; its name isn't importable with an import statement.
 usage = importlib.import_module("go-usage")
 
-# The last run's models and the Langfuse mismatches already reported; survives a Deploy.
+# The last run's models and the unlisted ones already reported; survives a Deploy.
 SEEN = Path(__file__).with_suffix(".seen.json")
 DOCS = "https://opencode.ai/docs/go/"
 
@@ -52,47 +51,6 @@ def changes(old, new, plan):
     return sorted(out)
 
 
-def go_prices(cost):
-    """Go's off-peak prices per 1M tokens, under the usage types the langfuse plugin sends."""
-    # shortcut: leaves out long-context prices, and takes the first of several cache-write prices; upgrade when a Profile runs a model that has them.
-    text = cost["text"]
-    cache = text["input"].get("cache", {})
-    write = cache.get("write")
-    return {
-        "input": text["input"]["price"],
-        "output": text["output"]["price"],
-        "output_reasoning_tokens": text["output"]["price"],
-        "cache_read_input_tokens": cache.get("read"),
-        "cache_creation_input_tokens": next(iter(write.values())) if isinstance(write, dict) else write,
-    }
-
-
-def mismatches(models, definitions, used):
-    """Where Langfuse's opencode-go definitions and Go disagree; used: the models the Profiles run."""
-    out = [f"- {m}: a Profile runs it, but OpenCode Go doesn't list it" for m in sorted(used - models.keys())]
-    ours = sorted((d for d in definitions if "opencode-go" in d["matchPattern"]), key=lambda d: d.get("startDate") or "")
-    for m, f in models.items():
-        matching = [d for d in ours if re.search(d["matchPattern"], m)]
-        if not matching:
-            if m in used:
-                out.append(f"- {m}: a Profile runs it, but Langfuse has no price for it")
-            continue
-        prices = matching[-1]["prices"]  # Langfuse applies the newest
-        for kind, want in go_prices(f["cost"]).items():
-            have = round(prices.get(kind, {}).get("price", 0) * 1e6, 6)
-            if have != (want or 0):
-                out.append(f"- {m} {kind}: Langfuse ${have:g}, OpenCode Go ${want or 0:g} per 1M tokens")
-    return out
-
-
-def definitions():
-    out, page, pages = [], 1, 1
-    while page <= pages:
-        data = profile_io.langfuse("models", {"page": page, "limit": 100})
-        out, page, pages = out + data["data"], page + 1, data["meta"]["totalPages"]
-    return out
-
-
 def main():
     plan = usage.console("go/status")["product"]
     models = {m["id"]: facts(m) for m in usage.catalog() if m["type"] == "chat"}
@@ -101,16 +59,16 @@ def main():
 
     seen = json.loads(SEEN.read_text()) if SEEN.exists() else None
     changed = changes(seen["models"], models, plan) if seen else []
-    wrong = mismatches(models, definitions(), set(profiles.values()))
-    news = changed or set(wrong) - set(seen["mismatches"] if seen else [])
-    SEEN.write_text(json.dumps({"models": models, "mismatches": wrong}))
+    missing = [f"- {p}: {m}" for p, m in profiles.items() if m not in models]
+    news = changed or set(missing) - set((seen or {}).get("missing", []))
+    SEEN.write_text(json.dumps({"models": models, "missing": missing}))
     if not news:
         print(json.dumps({"wakeAgent": False}))
         return
 
     print(f"OpenCode Go ({DOCS}), plan {plan}. Prices are dollars per 1M tokens, allowances dollars a month.")
     print("\nChanged since the last check:", *(changed or ["- nothing"]), sep="\n")
-    print("\nLangfuse prices that don't match:", *(wrong or ["- none"]), sep="\n")
+    print("\nProfiles whose model isn't listed:", *(missing or ["- none"]), sep="\n")
     print("\nModel per Profile:", *(f"- {p}: {m}" for p, m in profiles.items()), sep="\n")
     print("\nThose models now:", *(line(m, models[m], plan) for m in sorted(set(profiles.values()) & models.keys())), sep="\n")
 

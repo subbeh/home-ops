@@ -20,7 +20,7 @@ A **Key set** is a named group of secrets a Profile may get. [`hermes.yaml`](../
 
 | Key set | BWS keys | Lands in `.env` as |
 |---|---|---|
-| `model` | `HERMES_OPENCODE_GO_API_KEY`, `HERMES_LANGFUSE_PUBLIC_KEY`, `HERMES_LANGFUSE_SECRET_KEY` | `OPENCODE_GO_API_KEY`, `HERMES_LANGFUSE_PUBLIC_KEY`, `HERMES_LANGFUSE_SECRET_KEY` (plus `HERMES_LANGFUSE_CAPTURE`, not a secret) |
+| `model` | `HERMES_OPENCODE_GO_API_KEY` | `OPENCODE_GO_API_KEY` |
 | `web` | `CRAWL4AI_API_TOKEN`, `HERMES_TAVILY_API_KEY`, `HERMES_FIRECRAWL_API_KEY` | `CRAWL4AI_API_TOKEN` for page reads through the crawl4ai plugin, `TAVILY_API_KEY` for the plugin's retry of blocked page reads, `FIRECRAWL_API_KEY` as an unused fallback (plus `SEARXNG_URL` and `CRAWL4AI_URL`, not secrets: [README.md](README.md#web-search-and-page-reads)) |
 | `aven` | `AVEN_MCP_TOKEN` | `AVEN_MCP_TOKEN`, the bearer token for the aven MCP server ([README.md](README.md#tasks-over-mcp)) |
 | `aven-inbox` | `AVEN_MCP_TOKEN` | `HERMES_OPS_AVEN_TOKEN`, the same token for ops, read by the homelab plugin to file inbox tasks and record live fixes ([profiles.md](profiles.md#filing-tasks)). The other name is on purpose: an `aven` MCP server cloned from default's config reads `AVEN_MCP_TOKEN`, and would give ops every aven tool |

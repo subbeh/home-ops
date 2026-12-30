@@ -3,7 +3,6 @@
 A script can import only from its own Profile's scripts dir, so hermes.yaml ships this file into each.
 """
 
-import base64
 import http.client
 import json
 import re
@@ -11,7 +10,6 @@ import subprocess
 import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -61,12 +59,6 @@ def graphql(query):
     if not body.get("data"):
         raise RuntimeError(body["errors"][0].get("message"))
     return body["data"], [e.get("message", "") for e in body.get("errors", [])]
-
-
-def langfuse(path, params):
-    token = f"{key('HERMES_LANGFUSE_PUBLIC_KEY')}:{key('HERMES_LANGFUSE_SECRET_KEY')}"
-    url = f"https://cloud.langfuse.com/api/public/{path}?{urllib.parse.urlencode(params)}"
-    return json.loads(read(url, "Basic " + base64.b64encode(token.encode()).decode()))
 
 
 def push(text):

@@ -1,25 +1,26 @@
 """The default Profile's quota-alerts cron job (docs/services/hermes/kanban.md#quota-alerts).
 
 Pushes a notice to the Hermes Mobile app, one per event, when a Kanban card keeps hitting the usage limit, a goal
-enters a third or later review round, or spend passes SPEND_LIMIT in an hour. It runs with
+enters a third or later review round, or the OpenCode Go plan's 5-hour usage passes 75%. It runs with
 --no-agent and posts through `hermes send`, so it makes no model call and still reports when the
 limit has hit every model. Empty stdout keeps the job silent; a crash makes Hermes post the error.
 """
 
+import importlib
 import json
 import re
 import sqlite3
 import time
-from collections import Counter
-from datetime import datetime, timedelta, timezone
 from itertools import takewhile
 from pathlib import Path
 
 import profile_io
 
+# Lives next to this script; its name isn't importable with an import statement.
+usage = importlib.import_module("go-usage")
+
 STUCK_RUNS = 3
 REVIEW_ROUNDS = 3
-SPEND_LIMIT = 3.0  # dollars per hour, as Langfuse prices it; normal hours stay under $2
 # Notices sent so far, next to this script; survives a Deploy like the rest of the data dir.
 SEEN = Path(__file__).with_suffix(".seen.json")
 
@@ -90,43 +91,16 @@ def check_rounds(db, seen):
             seen["rounds"][chat] = rounds
 
 
-def hourly_spend():
-    """Dollars per model over the last hour, or None when Langfuse is unreachable."""
-    now = datetime.now(timezone.utc)
-    params = {
-        "type": "GENERATION",
-        "fromStartTime": (now - timedelta(hours=1)).isoformat(),
-        "toStartTime": now.isoformat(),
-        "fields": "core,basic,usage,model,metadata",
-        "limit": 1000,  # far above an hour's generations; one worker runs at a time
-    }
-    try:
-        observations = profile_io.langfuse("v2/observations", params)["data"]
-    except profile_io.Unavailable:
-        return None
-    return go_spend(observations)
-
-
-def go_spend(observations):
-    """Dollars per model on OpenCode Go; the Langfuse project also holds other tools' traces."""
-    spend = Counter()
-    for o in observations:
-        if (o.get("metadata") or {}).get("provider") == "opencode-go":
-            spend[o.get("model") or "unknown"] += o.get("totalCost") or 0
-    return spend
-
-
 def check_spend(seen):
-    spend = hourly_spend()
-    if spend is None:
-        return  # Langfuse is down: the next tick catches up
-    total = sum(spend.values())
-    if total <= SPEND_LIMIT:
-        seen["spend"] = False  # re-arms for the next spike
-    elif not seen["spend"]:
-        top = ", ".join(f"{model} ${cost:.2f}" for model, cost in spend.most_common(3))
-        profile_io.push(f"⚠ Hermes spent ${total:.2f} in the last hour (limit ${SPEND_LIMIT:.0f}): {top}.")
-        seen["spend"] = True
+    """The plan's 5-hour meter, shared by every model: once it's full, every Profile stops."""
+    try:
+        meter = usage.console("go/status")["access"]["meters"]["fiveHour"]
+    except profile_io.Unavailable:
+        return  # OpenCode is down: the next tick catches up
+    over = int(meter["usedMicroCents"]) > usage.FLAG * int(meter["limitMicroCents"])
+    if over and not seen["spend"]:
+        profile_io.push(f"OpenCode Go usage, shared by all models:\n{usage.meter_line('5 hours', meter)}")
+    seen["spend"] = over  # dropping back under re-arms it
 
 
 def main():

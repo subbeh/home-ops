@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-# Self-test for the hermes go-models script: what counts as news, and the Langfuse price check. Run with `just docs-test`.
+# Self-test for the hermes go-models script: what counts as news. Run with `just docs-test`.
 import contextlib
 import copy
 import importlib
 import io
+import json
 import pathlib
 import sys
 import tempfile
@@ -22,30 +23,27 @@ def model(id, price=0.15, go=100, plus=200):
             "go": {"monthly_usage": {"go": go, "go-plus": plus}, "training": False}}
 
 
-def definition(id, price=0.15, start=None):
-    prices = {"input": price, "output": 0.6, "output_reasoning_tokens": 0.6, "cache_read_input_tokens": 0.003}
-    return {"matchPattern": f"(?i)^(opencode-go/)?{id}$", "startDate": start, "prices": {k: {"price": v / 1e6} for k, v in prices.items()}}
-
-
 class Run(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.seen = pathlib.Path(tmp.name) / "seen.json"
-        self.catalog, self.defs = [model("flash-1")], [definition("flash-1")]
+        self.catalog = [model("flash-1")]
 
     def run_main(self):
         out = io.StringIO()
         with mock.patch.object(gm, "SEEN", self.seen), mock.patch.object(gm.usage, "console", return_value={"product": "go"}), \
-                mock.patch.object(gm.usage, "catalog", lambda: copy.deepcopy(self.catalog)), mock.patch.object(gm, "definitions", lambda: self.defs), \
+                mock.patch.object(gm.usage, "catalog", lambda: copy.deepcopy(self.catalog)), \
                 mock.patch.object(gm.profile_io, "profile_model", return_value="flash-1"), \
                 mock.patch.object(gm.profile_io, "HOME", self.seen.parent), contextlib.redirect_stdout(out):
             gm.main()
         return out.getvalue()
 
-    def test_first_run_reports_mismatches_once(self):
-        self.defs = [definition("flash-1", price=0.3)]
-        self.assertIn("- flash-1 input: Langfuse $0.3, OpenCode Go $0.15 per 1M tokens", self.run_main())
+    def test_unlisted_profile_model_is_reported_once(self):
+        old = {"models": {"flash-2": gm.facts(model("flash-2"))}, "mismatches": ["- x"]}  # the state file before "missing"
+        self.seen.write_text(json.dumps(old))
+        self.catalog = [model("flash-2")]
+        self.assertIn("Profiles whose model isn't listed:\n- default: flash-1\n", self.run_main())
         self.assertEqual(self.run_main(), '{"wakeAgent": false}\n')
 
     def test_no_change_is_silent_and_a_change_is_not(self):
@@ -58,14 +56,6 @@ class Run(unittest.TestCase):
         out = self.run_main()
         self.assertIn("- GONE flash-2", out)
         self.assertNotIn("CHANGED", out)  # another plan's allowance isn't news
-
-    def test_price_definitions(self):
-        models = {"flash-1": gm.facts(model("flash-1"))}
-        other = {"matchPattern": "^flash-1$", "prices": {"input": {"price": 1}}}  # another tool's, not Go's
-        self.assertEqual(gm.mismatches(models, [other], {"flash-1"}), ["- flash-1: a Profile runs it, but Langfuse has no price for it"])
-        self.assertEqual(gm.mismatches(models, [other], set()), [])
-        newest = [definition("flash-1", start="2026-12-01"), definition("flash-1", price=9)]
-        self.assertEqual(gm.mismatches(models, newest, {"flash-1"}), [])
 
 
 if __name__ == "__main__":

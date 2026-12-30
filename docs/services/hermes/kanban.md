@@ -23,7 +23,7 @@ Hermes keeps no copy of the replies, but replaying the call on past goals shows 
 
 The likely trigger is a model update: OpenCode Go now serves deepseek-v4.1-flash's 14 December update under the same name, and goals split well until the end of November. Hermes's prompt and parsing didn't change in between. The two versions of the model weren't compared.
 
-To check a split, run `hermes kanban show <card>` on the writing card: its assignee is writer and it lists the research cards as parents. The decomposer's call is in neither Langfuse nor `hermes insights`. Its model is in `/opt/data/logs/agent.log`, on the line `Auxiliary kanban_decomposer: using`.
+To check a split, run `hermes kanban show <card>` on the writing card: its assignee is writer and it lists the research cards as parents. The decomposer's call isn't in `hermes insights`. Its model is in `/opt/data/logs/agent.log`, on the line `Auxiliary kanban_decomposer: using`.
 
 ## The review loop
 
@@ -59,13 +59,13 @@ The `quota-alerts` cron job ([profiles.md](profiles.md#cron-jobs)) runs [`quota-
 |---|---|---|
 | Stuck card | A `ready` or `running` card's last 3 finished runs were all rate-limited. Says the Profile, model, how long, the reset time from its worker log, and how to switch model | A push to the app |
 | Review round | A goal with an open card reaches its third reviewer card, and again on each later one | A push to the app |
-| Spend spike | OpenCode Go spend, as Langfuse prices it, over the last 60 minutes passes the limit in the script (`SPEND_LIMIT`). Traces from other tools in the same Langfuse project don't count | A push to the app |
+| 5-hour usage | The OpenCode Go plan's 5-hour meter, shared by every model, passes 75% (`FLAG` in `go-usage.py`, which reads it). Says the dollars used and when the meter resets | A push to the app |
 
-A stuck card needs this because Hermes requeues a rate-limited run without counting a failure: the card never blocks, no notice is sent, and it holds a Kanban slot. A stuck card or a spike alerts once per spell, and alerts again only after a normal run, or once spend drops back under the limit. State is in `/opt/data/scripts/quota-alerts.seen.json`.
+A stuck card needs this because Hermes requeues a rate-limited run without counting a failure: the card never blocks, no notice is sent, and it holds a Kanban slot. A stuck card or a high meter alerts once per spell, and alerts again only after a normal run, or once the meter has dropped back to 75% or less. When OpenCode can't be reached, that check waits for the next run. State is in `/opt/data/scripts/quota-alerts.seen.json`.
 
-The job runs with `--no-agent` and posts through `hermes send`, so it makes no model call, even when a notice goes out, and still works when the limit has hit every model. A crash in the script pushes its error too. The script reads `kanban.db` and the Langfuse keys in `/opt/data/.env` directly. The push target comes from the app's pairing ([mobile.md](mobile.md)), so it needs no key.
+The job runs with `--no-agent` and posts through `hermes send`, so it makes no model call, even when a notice goes out, and still works when the limit has hit every model. A crash in the script pushes its error too. The script reads `kanban.db` and `OPENCODE_GO_API_KEY` in `/opt/data/.env` directly. The push target comes from the app's pairing ([mobile.md](mobile.md)), so it needs no key.
 
-Confusing part: the review count groups cards by the app chat that started their goal, so two goals started in one chat count as one, and the spend figure inherits Langfuse's off-peak prices ([profiles.md](profiles.md#models-and-costs)).
+Confusing part: the review count groups cards by the app chat that started their goal, so two goals started in one chat count as one.
 
 The [morning brief](profiles.md#cron-jobs) covers what these alerts don't: each day it names every blocked card, and every card that hasn't moved for over a day.
 

@@ -5,7 +5,7 @@ import pathlib
 import sqlite3
 import sys
 import unittest
-from collections import Counter
+from unittest import mock
 
 # The script's dir is copied to the vps as-is, so keep __pycache__ out of it.
 sys.dont_write_bytecode = True
@@ -137,43 +137,29 @@ class Rounds(Base):
 
 
 class Spend(Base):
-    def spending(self, value):
-        orig = qa.hourly_spend
-        qa.hourly_spend = lambda: value
-        self.addCleanup(setattr, qa, "hourly_spend", orig)
+    def tick(self, used):
+        """One run with the 5-hour meter at `used` dollars of 12, or OpenCode down when None."""
+        meter = {"usedMicroCents": str(int((used or 0) * 1e8)), "limitMicroCents": "1200000000", "resetsAt": "2026-12-31T05:00:00.000Z"}
+        answer = {"return_value": {"access": {"meters": {"fiveHour": meter}}}} if used is not None else {"side_effect": qa.profile_io.Unavailable}
+        with mock.patch.object(qa.usage, "console", **answer):
+            qa.check_spend(self.seen)
 
-    def test_one_notice_per_spike_then_rearms(self):
-        self.spending(Counter({"kimi": 7.0}))
-        qa.check_spend(self.seen)
-        qa.check_spend(self.seen)
+    def test_one_notice_over_75_percent_then_rearms(self):
+        self.tick(9)  # exactly 75%
+        self.assertEqual(self.posts, [])
+        self.tick(9.6)
+        self.tick(11)
         self.assertEqual(len(self.posts), 1)
-        self.assertIn("kimi $7.00", self.posts[0])
-        qa.hourly_spend = lambda: Counter({"kimi": 1.0})
-        qa.check_spend(self.seen)
-        qa.hourly_spend = lambda: Counter({"kimi": 7.0})
-        qa.check_spend(self.seen)
+        self.assertIn("5 hours: $9.60 of $12 (80%)", self.posts[0])
+        self.tick(1)
+        self.tick(10)
         self.assertEqual(len(self.posts), 2)
 
-    def test_only_opencode_go_counts(self):
-        observations = [
-            {"model": "kimi", "totalCost": 2.0, "metadata": {"provider": "opencode-go"}},
-            {"model": "kimi", "totalCost": None, "metadata": {"provider": "opencode-go"}},
-            {"model": "claude-opus", "totalCost": 9.0, "metadata": {"speed": "standard"}},
-            {"model": "other", "totalCost": 9.0, "metadata": None},
-        ]
-        self.assertEqual(qa.go_spend(observations), Counter({"kimi": 2.0}))
-
-    def test_quiet_under_the_limit(self):
-        self.spending(Counter({"kimi": qa.SPEND_LIMIT}))
-        qa.check_spend(self.seen)
-        self.assertEqual(self.posts, [])
-
-    def test_langfuse_down_keeps_the_state(self):
-        self.seen["spend"] = True
-        self.spending(None)
-        qa.check_spend(self.seen)
-        self.assertTrue(self.seen["spend"])
-        self.assertEqual(self.posts, [])
+    def test_opencode_down_keeps_the_state(self):
+        self.tick(10)
+        self.tick(None)
+        self.tick(10)
+        self.assertEqual(len(self.posts), 1)
 
 
 if __name__ == "__main__":
