@@ -22,7 +22,7 @@ sabnzbd:
       group: "1000"
 
   containers:
-    - image: ghcr.io/home-operations/sabnzbd:5.2.0@sha256:ad31f86a7bcbdb6503ccef8e1df94b02271106de9d857de4ce9f303f3a46b810
+    - image: ghcr.io/home-operations/sabnzbd:5.2.1@sha256:54aabb92a5d9c403bbe63ec1f6932826bf327331014a0fda86dd7acd7513b628
       # The owner of the downloads share, see idmap in pve-nas's pve_lxcs.
       user: "1000:1000"
       ports:
