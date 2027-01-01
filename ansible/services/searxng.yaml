@@ -16,7 +16,7 @@ searxng:
       group: 977
 
   containers:
-    - image: searxng/searxng:2026.12.26-b034a411c@sha256:216ae17db1caa62c0c18cb1c9484d5752238b697464fc6fe3d4151ba0aef0866
+    - image: searxng/searxng:2026.12.29-7ec38c4a1@sha256:fdf393cb1f2650d2bf84a1776bd3a627da6118c9a08131ce30e6b82a8d500d37
       # The vps has no swap, so a leak must not OOM other Services.
       memory: 256m
       volumes:
