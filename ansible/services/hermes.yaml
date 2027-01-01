@@ -737,7 +737,7 @@ hermes:
       src: hermes/weekly-releases.py
 
   containers:
-    - image: nousresearch/hermes-agent:v1.0.6@sha256:31757ca295c4f050a47c2712bf9f2dcb5bc5d0ce3478c9709aa730d81388638b
+    - image: nousresearch/hermes-agent:v1.1.3@sha256:321d1f195d57d4662b7a3677216017ee38ca0fd461e5a01ac2ccb5cac0545527
       command: [gateway, run]
       # Kanban claims carry the hostname, and the dispatcher reclaims dead workers only for its own
       # host; the default (the container ID) changes on each recreate, leaving cards to the 15m TTL.
