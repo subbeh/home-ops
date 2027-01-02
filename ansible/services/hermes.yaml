@@ -332,6 +332,10 @@
 #      The push comes from the hosts-update-results.py script, shipped below, with no model call:
 #      `hermes -p ops cron create "every 5m" --name hosts-update-results --script
 #      hosts-update-results.py --no-agent --deliver push`.
+#  35. Default cron job aliexpress-coins (docs/services/hermes/profiles.md#cron-jobs): daily at 08:00
+#      the aliexpress-coins.py script, shipped below, pushes a link to the coins page with no model
+#      call. `hermes cron create "0 8 * * *" --name aliexpress-coins --script aliexpress-coins.py
+#      --no-agent --deliver push`.
 #
 # Low-disk notice: the gateway asks each Profile with a home channel, once a week while the disk is
 # low, whether to delete old chat history, unless that Profile's own config.yaml sets
@@ -735,6 +739,8 @@ hermes:
       src: hermes/service-releases.py
     - dest: "{{ services_data_dir }}/hermes/data/scripts/weekly-releases.py"
       src: hermes/weekly-releases.py
+    - dest: "{{ services_data_dir }}/hermes/data/scripts/aliexpress-coins.py"
+      src: hermes/aliexpress-coins.py
 
   containers:
     - image: nousresearch/hermes-agent:v1.0.6@sha256:31757ca295c4f050a47c2712bf9f2dcb5bc5d0ce3478c9709aa730d81388638b
